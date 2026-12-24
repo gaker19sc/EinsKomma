@@ -1,0 +1,24 @@
+# Build
+.gradle/
+.kotlin/
+build/
+*/build/
+captures/
+local.properties
+
+# IDE
+.idea/
+*.iml
+
+# Test artifacts & workspace logs (not part of the app)
+shot_*.png
+prompt*.txt
+memory/
+tools/
+assets-font/
+render_icon.py
+com/
+
+# OS
+.DS_Store
+Thumbs.db
