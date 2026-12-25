@@ -98,15 +98,14 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
     var legacyYearChoice by remember { mutableStateOf(GradeStore.isLegacyFile(ctx)) }
 
     // Pager: Seite 0 = H1, 1 = H2, 2 = Ende; Wischen wechselt das Halbjahr.
-    val pagerState = rememberPagerState(pageCount = { 3 })
-    var pagerPrimed by remember { mutableStateOf(false) }
+    // Startet direkt auf der aktiven Seite: kein Flash des anderen Halbjahrs beim Re-Entry.
+    val pagerState = rememberPagerState(
+        pageCount = { 3 },
+        initialPage = when (selectedHalf) { HalfYear.H1 -> 0; HalfYear.H2 -> 1; else -> 2 },
+    )
     LaunchedEffect(selectedHalf) {
         val target = when (selectedHalf) { HalfYear.H1 -> 0; HalfYear.H2 -> 1; null -> 2 }
-        if (pagerState.settledPage != target) {
-            // Erster Lauf nach (Re-)Entry: hart setzen, keine sichtbare Transition.
-            if (pagerPrimed) pagerState.animateScrollToPage(target) else pagerState.scrollToPage(target)
-        }
-        pagerPrimed = true
+        if (pagerState.settledPage != target) pagerState.animateScrollToPage(target)
     }
     val currentHalfState = rememberUpdatedState(selectedHalf)
     val currentChange = rememberUpdatedState(onHalfChange)
