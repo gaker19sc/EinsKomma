@@ -17,7 +17,7 @@ memory/
 tools/
 assets-font/
 render_icon.py
-com/
+/com/
 
 # OS
 .DS_Store

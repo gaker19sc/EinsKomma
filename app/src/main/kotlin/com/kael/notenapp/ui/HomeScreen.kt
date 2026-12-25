@@ -1,0 +1,314 @@
+package com.kael.notenapp.ui
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.kael.notenapp.grade.GradeCalc
+import com.kael.notenapp.model.GradeEntry
+import com.kael.notenapp.model.GradeType
+import com.kael.notenapp.model.HalfYear
+import com.kael.notenapp.model.Scale
+import com.kael.notenapp.model.effectiveIconId
+import com.kael.notenapp.model.subjectIconRes
+import com.kael.notenapp.storage.GradeStore
+
+@Composable
+fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfYear?) -> Unit, onOpenSubject: (String, HalfYear?) -> Unit, onOpenSettings: () -> Unit) {
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refreshFromStore() }
+    val data by vm.data.collectAsState()
+    val activeYear by vm.year.collectAsState()
+    val subjects = data.subjects
+    val showEnde = selectedHalf == null
+    val overall = GradeCalc.overallForMode(data, showEnde)
+    val dark = isSystemInDarkTheme()
+
+    var showAddDialog by remember { mutableStateOf(false) }
+    var addName by remember { mutableStateOf("") }
+    var addTeacher by remember { mutableStateOf("") }
+    var showSchnittDetails by remember { mutableStateOf(false) }
+    var detailsHalf by remember { mutableStateOf<HalfYear?>(HalfYear.H1) }
+    var deleteSubjectId by remember { mutableStateOf<String?>(null) }
+    var contextMenuSubjectId by remember { mutableStateOf<String?>(null) }
+    var editSubjectId by remember { mutableStateOf<String?>(null) }
+    var editName by remember { mutableStateOf("") }
+    var editTeacher by remember { mutableStateOf("") }
+    var editIconId by remember { mutableStateOf<String?>(null) }
+    var yearMenuOpen by remember { mutableStateOf(false) }
+    val ctx = LocalContext.current
+    var legacyYearChoice by remember { mutableStateOf(GradeStore.isLegacyFile(ctx)) }
+
+    // Pager: Seite 0 = H1, 1 = H2, 2 = Ende; Wischen wechselt das Halbjahr.
+    val pagerState = rememberPagerState(pageCount = { 3 })
+    LaunchedEffect(selectedHalf) {
+        val target = when (selectedHalf) { HalfYear.H1 -> 0; HalfYear.H2 -> 1; null -> 2 }
+        if (pagerState.settledPage != target) pagerState.animateScrollToPage(target)
+    }
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }.collect { page ->
+            val half = when (page) { 0 -> HalfYear.H1; 1 -> HalfYear.H2; else -> null }
+            if (half != selectedHalf) {
+                onHalfChange(half)
+                if (half != null) vm.setEntryHalf(half)
+            }
+        }
+    }
+
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("EinsKomma", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Box {
+                    IconButton(onClick = { yearMenuOpen = true }) { Icon(Icons.Default.ArrowDropDown, contentDescription = "Jahrgangsstufe wählen") }
+                    DropdownMenu(expanded = yearMenuOpen, onDismissRequest = { yearMenuOpen = false }) {
+                        for (y in GradeStore.YEARS) {
+                            DropdownMenuItem(
+                                text = {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text("$y", modifier = Modifier.weight(1f))
+                                        if (y == activeYear) Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    }
+                                },
+                                onClick = { vm.selectYear(y); yearMenuOpen = false },
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                IconButton(onClick = onOpenSettings) { Icon(Icons.Default.Settings, contentDescription = "Einstellungen") }
+            }
+
+            if (legacyYearChoice) {
+                AlertDialog(
+                    onDismissRequest = { },
+                    title = { Text("Jahrgangsstufe") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text("Zu welchem Jahrgang gehören deine bisherigen Noten? Sie werden diesem Jahrgang zugeordnet.")
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                for (y in GradeStore.YEARS) {
+                                    Button(onClick = {
+                                        GradeStore.assignLegacyYear(ctx, y)
+                                        legacyYearChoice = false
+                                        vm.reloadFromStore()
+                                    }) { Text("$y") }
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = { }
+                )
+            }
+
+            HorizontalPager(state = pagerState, modifier = Modifier.fillMaxWidth().weight(1f)) { page ->
+                val half = when (page) { 0 -> HalfYear.H1; 1 -> HalfYear.H2; else -> null }
+                val pageEnde = half == null
+                val pageOverall = GradeCalc.overallAverage(data.subjects, data.entries, data.config, half)
+                val pageOverallColor = pageOverall?.let { gradeColor(it, dark) } ?: Color.Unspecified
+                Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Card(modifier = Modifier.fillMaxWidth().clickable { detailsHalf = half; showSchnittDetails = true }) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(if (pageEnde) "Jahresschnitt" else if (half == HalfYear.H1) "Halbjahr 1" else "Halbjahr 2", style = MaterialTheme.typography.titleMedium)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(pageOverall?.let { GradeCalc.formatOverall(it) } ?: "-", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = pageOverallColor, modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+
+                LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(subjects, key = { it.id }) { subject ->
+                        val entries = data.entries.filter { e -> e.subjectId == subject.id }
+                        val final = if (pageEnde) GradeCalc.yearFinal(subject, entries) else GradeCalc.halfFinal(subject, entries, half)
+                        Card(modifier = Modifier.fillMaxWidth().combinedClickable(onClick = { onOpenSubject(subject.id, selectedHalf) }, onLongClick = { contextMenuSubjectId = subject.id })) {
+                            Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Image(
+                                    painter = painterResource(subjectIconRes(effectiveIconId(subject))),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(32.dp),
+                                    colorFilter = ColorFilter.tint(if (dark) Color(0xFFEAEAEA) else Color(0xFF1A1A1A)),
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(subject.name, style = MaterialTheme.typography.titleMedium)
+                                    subject.teacherName?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                                }
+                                val override = if (pageEnde) subject.finaleOverride else if (half == HalfYear.H1) subject.overrideH1 else subject.overrideH2
+                                val computed = if (pageEnde) GradeCalc.computedYear(subject, entries) else GradeCalc.computedHalf(subject, entries, half)
+                                Column(horizontalAlignment = Alignment.End) {
+                                    val displayValue = override ?: final
+                                    val subjectColor = displayValue?.let { gradeColor(it, dark) } ?: Color.Unspecified
+                                    Text(displayValue?.let { GradeCalc.format(it, Scale.POINTS_15) } ?: "-", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = subjectColor)
+                                    if (override != null) {
+                                        computed?.let {
+                                            Text("(${GradeCalc.format(it, Scale.POINTS_15)})", style = MaterialTheme.typography.bodySmall)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                }
+            }
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.weight(1f)) {
+                    SegmentedButton(selected = !showEnde && selectedHalf == HalfYear.H1, onClick = { onHalfChange(HalfYear.H1); vm.setEntryHalf(HalfYear.H1) }, shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3)) { Text("H1") }
+                    SegmentedButton(selected = !showEnde && selectedHalf == HalfYear.H2, onClick = { onHalfChange(HalfYear.H2); vm.setEntryHalf(HalfYear.H2) }, shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3)) { Text("H2") }
+                    SegmentedButton(selected = showEnde, onClick = { onHalfChange(null) }, shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3)) { Text("Ende") }
+                }
+                if (!showEnde) {
+                    FloatingActionButton(onClick = { showAddDialog = true }) { Icon(Icons.Default.Add, contentDescription = "Fach hinzufügen") }
+                }
+            }
+        }
+    }
+
+    if (showAddDialog) {
+        AlertDialog(
+            onDismissRequest = { showAddDialog = false },
+            title = { Text("Fach hinzufügen") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = addName, onValueChange = { addName = it }, label = { Text("Name") })
+                    OutlinedTextField(value = addTeacher, onValueChange = { addTeacher = it }, label = { Text("Lehrer (optional)") })
+                }
+            },
+            confirmButton = { Button(onClick = { vm.addSubject(addName, addTeacher); showAddDialog = false }) { Text("Hinzufügen") } },
+            dismissButton = { TextButton(onClick = { showAddDialog = false }) { Text("Abbrechen") } }
+        )
+    }
+
+    if (contextMenuSubjectId != null) {
+        val subjectName = subjects.find { it.id == contextMenuSubjectId }?.name ?: ""
+        AlertDialog(
+            onDismissRequest = { contextMenuSubjectId = null },
+            title = { Text(subjectName) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { editSubjectId = contextMenuSubjectId; contextMenuSubjectId = null; val s = subjects.find { it.id == editSubjectId }; editName = s?.name ?: ""; editTeacher = s?.teacherName ?: ""; editIconId = s?.iconId; }) { Text("Bearbeiten") }
+                    TextButton(onClick = { deleteSubjectId = contextMenuSubjectId; contextMenuSubjectId = null }) { Text("Löschen") }
+                }
+            },
+            confirmButton = { TextButton(onClick = { contextMenuSubjectId = null }) { Text("Abbrechen") } }
+        )
+    }
+
+    if (editSubjectId != null) {
+        AlertDialog(
+            onDismissRequest = { editSubjectId = null },
+            title = { Text("Fach bearbeiten") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = editName, onValueChange = { editName = it }, label = { Text("Name") })
+                    OutlinedTextField(value = editTeacher, onValueChange = { editTeacher = it }, label = { Text("Lehrer (optional)") })
+                    SubjectIconRow(editName, editIconId) { editIconId = it }
+                }
+            },
+            confirmButton = {
+                val id = editSubjectId!!
+                Button(onClick = {
+                    vm.updateSubject(id, editName, editTeacher)
+                    vm.setSubjectIcon(id, editIconId)
+                    editSubjectId = null
+                }, enabled = editName.isNotBlank()) { Text("Speichern") }
+            },
+            dismissButton = { TextButton(onClick = { editSubjectId = null }) { Text("Abbrechen") } }
+        )
+    }
+
+    if (deleteSubjectId != null) {
+        val subjectName = subjects.find { it.id == deleteSubjectId }?.name ?: ""
+        AlertDialog(
+            onDismissRequest = { deleteSubjectId = null },
+            title = { Text("Fach löschen?") },
+            text = { Text("Fach '$subjectName' wirklich löschen? Wird für alle Halbjahre gelöscht (Noten + Gewichtungen + Override).") },
+            confirmButton = { Button(onClick = { vm.deleteSubject(deleteSubjectId!!); deleteSubjectId = null }) { Text("Löschen") } },
+            dismissButton = { TextButton(onClick = { deleteSubjectId = null }) { Text("Abbrechen") } }
+        )
+    }
+
+    if (showSchnittDetails) {
+        val dh = detailsHalf
+        AlertDialog(
+            onDismissRequest = { showSchnittDetails = false },
+            title = { Text(if (dh == null) "Jahresschnitt-Details" else if (dh == HalfYear.H1) "Halbjahr 1 Details" else "Halbjahr 2 Details") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for (s in subjects) {
+                        val final = if (dh == null) GradeCalc.yearFinal(s, data.entries.filter { it.subjectId == s.id }) else GradeCalc.halfFinal(s, data.entries.filter { it.subjectId == s.id }, dh)
+                        if (final != null) {
+                            val w = s.weight
+                            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(s.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                                Text("${GradeCalc.format(final, Scale.POINTS_15)} × ${GradeCalc.format(w, Scale.POINTS_15)} = ${GradeCalc.format(final * w, Scale.POINTS_15)}", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        Text("Gesamt", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        val pageOverall = GradeCalc.overallAverage(data.subjects, data.entries, data.config, dh)
+                        Text(pageOverall?.let { GradeCalc.formatOverall(it) } ?: "-", style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showSchnittDetails = false }) { Text("Schließen") } }
+        )
+    }
+}
