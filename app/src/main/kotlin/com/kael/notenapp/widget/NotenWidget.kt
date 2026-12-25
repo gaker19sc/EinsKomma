@@ -15,12 +15,14 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
+import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
-import androidx.glance.layout.Spacer
+import androidx.glance.layout.Row
 import androidx.glance.layout.fillMaxSize
-import androidx.glance.layout.height
 import androidx.glance.layout.padding
+import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
+import androidx.glance.text.TextAlign
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
@@ -35,45 +37,46 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /**
- * Notan-style widget: dark rounded card with a title line and one large
- * average value. Resizable (3x1 up to 4x2, both axes); tapping opens the app.
+ * Widget like before (H1 / H2 / Ende cells) but on a dark rounded card,
+ * resizable in both axes (3x1 up to 4x2); tapping opens the app.
  */
 class NotenWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val data = GradeStore.load(context)
-        val half = data.entryHalf
-        val avg = GradeCalc.overallAverage(data.subjects, data.entries, data.config, half)
-        val label = when (half) {
-            HalfYear.H1 -> "Halbjahr 1"
-            HalfYear.H2 -> "Halbjahr 2"
-            null -> "Gesamt"
-        }
-        provideContent { WidgetCard(label, avg) }
+        val h1 = GradeCalc.overallAverage(data.subjects, data.entries, data.config, HalfYear.H1)
+        val h2 = GradeCalc.overallAverage(data.subjects, data.entries, data.config, HalfYear.H2)
+        val year = GradeCalc.overallAverage(data.subjects, data.entries, data.config, null)
+        provideContent { WidgetCard(h1, h2, year) }
     }
 }
 
-private val titleColor = ColorProvider(Color(0xFF9E9E9E))
+private val labelColor = ColorProvider(Color(0xFF9E9E9E))
 private val valueColor = ColorProvider(Color(0xFFF2F2F2))
 
 @Composable
-private fun WidgetCard(label: String, avg: Double?) {
-    val titleStyle = TextStyle(color = titleColor, fontSize = TextUnit(13f, TextUnitType.Sp))
-    val valueStyle = TextStyle(
-        color = valueColor,
-        fontWeight = FontWeight.Bold,
-        fontSize = TextUnit(32f, TextUnitType.Sp)
-    )
-    Column(
+private fun WidgetCard(h1: Double?, h2: Double?, year: Double?) {
+    val valueStyle = TextStyle(color = valueColor, fontWeight = FontWeight.Bold, fontSize = TextUnit(16f, TextUnitType.Sp), textAlign = TextAlign.Center)
+    val labelStyle = TextStyle(color = labelColor, fontSize = TextUnit(11f, TextUnitType.Sp), textAlign = TextAlign.Center)
+    Row(
         modifier = GlanceModifier
             .fillMaxSize()
             .padding(6.dp)
             .clickable(actionStartActivity(MainActivity::class.java))
             .background(ImageProvider(R.drawable.widget_card))
-            .padding(16.dp)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, style = titleStyle)
-        Spacer(modifier = GlanceModifier.height(6.dp))
-        Text(avg?.let { GradeCalc.format(it, Scale.POINTS_15) } ?: "-", style = valueStyle)
+        WidgetCell("H1", h1, valueStyle, labelStyle)
+        WidgetCell("H2", h2, valueStyle, labelStyle)
+        WidgetCell("Ende", year, valueStyle, labelStyle)
+    }
+}
+
+@Composable
+private fun WidgetCell(labelText: String, value: Double?, valueStyle: TextStyle, labelStyle: TextStyle) {
+    Column(modifier = GlanceModifier.width(62.dp)) {
+        Text(labelText, style = labelStyle)
+        Text(value?.let { GradeCalc.format(it, Scale.POINTS_15) } ?: "-", style = valueStyle)
     }
 }
 
