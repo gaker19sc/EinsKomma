@@ -4,6 +4,8 @@ Eine native Android-Notenapp (Kotlin + Jetpack Compose) für die Oberstufe — a
 
 Das Besondere: **Untis-Support.** Du meldest dich per QR-Code (oder manuell) mit deinem Untis-Konto an, und Fächer, Lehrer, Kurse und Leistungskurse werden automatisch importiert. Danach rechnet die App Noten und Schnitt pro Fach und Halbjahr — alles lokal auf dem Gerät.
 
+**Website & Download:** https://einskomma.netlify.app — APK direkt von der Website laden, ohne Umweg über GitHub.
+
 ## Features
 
 - **Untis-Login per QR-Code** (ML-Kit-Scanner) oder manuell; automatischer Import von Fächern, Lehrern und Kursarten (Grundkurs/Leistungskurs)
