@@ -48,6 +48,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -101,11 +102,13 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
         val target = when (selectedHalf) { HalfYear.H1 -> 0; HalfYear.H2 -> 1; null -> 2 }
         if (pagerState.settledPage != target) pagerState.animateScrollToPage(target)
     }
+    val currentHalfState = rememberUpdatedState(selectedHalf)
+    val currentChange = rememberUpdatedState(onHalfChange)
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.settledPage }.collect { page ->
             val half = when (page) { 0 -> HalfYear.H1; 1 -> HalfYear.H2; else -> null }
-            if (half != selectedHalf) {
-                onHalfChange(half)
+            if (half != currentHalfState.value) {
+                currentChange.value(half)
                 if (half != null) vm.setEntryHalf(half)
             }
         }
