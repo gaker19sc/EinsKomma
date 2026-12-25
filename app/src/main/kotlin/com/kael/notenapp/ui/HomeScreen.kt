@@ -99,9 +99,14 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
 
     // Pager: Seite 0 = H1, 1 = H2, 2 = Ende; Wischen wechselt das Halbjahr.
     val pagerState = rememberPagerState(pageCount = { 3 })
+    var pagerPrimed by remember { mutableStateOf(false) }
     LaunchedEffect(selectedHalf) {
         val target = when (selectedHalf) { HalfYear.H1 -> 0; HalfYear.H2 -> 1; null -> 2 }
-        if (pagerState.settledPage != target) pagerState.animateScrollToPage(target)
+        if (pagerState.settledPage != target) {
+            // Erster Lauf nach (Re-)Entry: hart setzen, keine sichtbare Transition.
+            if (pagerPrimed) pagerState.animateScrollToPage(target) else pagerState.scrollToPage(target)
+        }
+        pagerPrimed = true
     }
     val currentHalfState = rememberUpdatedState(selectedHalf)
     val currentChange = rememberUpdatedState(onHalfChange)
