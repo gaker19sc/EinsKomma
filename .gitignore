@@ -22,3 +22,8 @@ render_icon.py
 # OS
 .DS_Store
 Thumbs.db
+# debug artefacts
+/*.png
+/*.xml
+build.log
+anr.txt
