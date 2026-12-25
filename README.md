@@ -10,7 +10,7 @@ Das Besondere: **Untis-Support.** Du meldest dich per QR-Code (oder manuell) mit
 - **Zwei Notenskalen**: 1–15 Punkte (Oberstufe) und 1–6 Noten (Mittel-/Unterstufe); Schnitt wird ungerundet in Noten angezeigt
 - **Halbjahr 1 / Halbjahr 2 / Ende** strikt getrennt; der App merkt sich das aktive Halbjahr
 - **Schriftlich & mündlich getrennt**, je max. 2 Noten, einstellbare Gewichtung pro Halbjahr per Slider
-- **Overrides** pro Note, Endnote-Setzung auf dem Ende-Screen,Override-Note wird als berechnete Note in Klammern angezeigt
+- **Overrides** pro Note und Endnote-Setzung auf dem Ende-Screen; Override-Note zeigt die berechnete Note in Klammern
 - **Jahresschnitt** über beide Halbjahre, Leistungskurse mit einstellbarer Fach-Gewichtung
 - **Widgets** (Schnitt + Noten), **PDF-Export**, **eigene Fächer-Icons** mit Auto-Vorschlag nach Fachname
 - **Dark Mode** nach System-Einstellung, Notenfarbe verläuft rot→gelb→grün mit dem Wert
