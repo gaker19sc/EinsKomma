@@ -40,9 +40,9 @@ import kotlinx.coroutines.launch
  * widget (launcher rounds the corners), cells stretch with the size,
  * resizable in both axes (3x1 up to 4x2); tapping opens the app.
  */
-class NotenWidget : GlanceAppWidget() {
+class NotenWidget(private val year: Int = GradeStore.DEFAULT_YEAR) : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val data = GradeStore.load(context)
+        val data = GradeStore.loadYear(context, year)
         val h1 = GradeCalc.overallAverage(data.subjects, data.entries, data.config, HalfYear.H1)
         val h2 = GradeCalc.overallAverage(data.subjects, data.entries, data.config, HalfYear.H2)
         val year = GradeCalc.overallAverage(data.subjects, data.entries, data.config, null)
@@ -83,8 +83,10 @@ object WidgetUpdater {
     fun updateAll(context: Context) {
         CoroutineScope(Dispatchers.Main.immediate).launch {
             val manager = GlanceAppWidgetManager(context)
-            manager.getGlanceIds(NotenWidget::class.java).forEach { id ->
-                runCatching { NotenWidget().update(context, id) }
+            for (widget in listOf(NotenWidget(11), NotenWidget(12), NotenWidget(13))) {
+                manager.getGlanceIds(widget.javaClass).forEach { id ->
+                    runCatching { widget.update(context, id) }
+                }
             }
         }
     }
