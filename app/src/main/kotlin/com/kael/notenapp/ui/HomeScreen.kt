@@ -75,10 +75,11 @@ import com.kael.notenapp.model.subjectIconRes
 import com.kael.notenapp.storage.GradeStore
 
 @Composable
-fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfYear?) -> Unit, onOpenSubject: (String, HalfYear?) -> Unit, onOpenSettings: () -> Unit) {
+fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfYear?) -> Unit, onOpenSubject: (String, HalfYear?) -> Unit, onOpenSettings: () -> Unit, onImportUntis: () -> Unit) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refreshFromStore() }
     val data by vm.data.collectAsState()
     val activeYear by vm.year.collectAsState()
+    val state by vm.state.collectAsState()
     val subjects = data.subjects
     val showEnde = selectedHalf == null
     val dark = isSystemInDarkTheme()
@@ -186,6 +187,11 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
                     }
                 }
 
+                if (subjects.isEmpty()) {
+                    Button(onClick = onImportUntis, enabled = !state.loading, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                        Text(if (state.loading) "Importiere..." else "Aus Untis importieren")
+                    }
+                }
                 LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(subjects, key = { it.id }) { subject ->
                         val entries = data.entries.filter { e -> e.subjectId == subject.id }

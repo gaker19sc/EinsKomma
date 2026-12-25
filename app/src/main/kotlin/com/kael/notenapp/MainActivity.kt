@@ -65,7 +65,7 @@ class MainActivity : ComponentActivity() {
                         } else if (subjectId != null) {
                             SubjectDetailScreen(notenVm, subjectId, entryHalf = selectedHalf, onBack = { selectedSubjectId = null })
                         } else {
-                            HomeScreen(notenVm, selectedHalf, onHalfChange = { selectedHalf = it }, onOpenSubject = { id, _ -> selectedSubjectId = id }, onOpenSettings = { showSettings = true })
+                            HomeScreen(notenVm, selectedHalf, onHalfChange = { selectedHalf = it }, onOpenSubject = { id, _ -> selectedSubjectId = id }, onOpenSettings = { showSettings = true }, onImportUntis = { if (SessionStore.load(applicationContext) != null) notenVm.reimportFromUntis() else screen = "login" })
                         }
                     }
                     else -> LoginScreen(loginVm, onLoggedIn = { notenVm.refreshFromStore(); screen = "home" })

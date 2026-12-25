@@ -8,6 +8,7 @@ import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.ImageProvider
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
@@ -25,6 +26,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.kael.notenapp.MainActivity
+import com.kael.notenapp.R
 import com.kael.notenapp.grade.GradeCalc
 import com.kael.notenapp.model.HalfYear
 import com.kael.notenapp.model.Scale
@@ -50,7 +52,6 @@ class NotenWidget : GlanceAppWidget() {
 
 private val labelColor = ColorProvider(Color(0xFF9E9E9E))
 private val valueColor = ColorProvider(Color(0xFFF2F2F2))
-private val cardColor = ColorProvider(Color(0xFF161616))
 
 @Composable
 private fun WidgetCard(h1: Double?, h2: Double?, year: Double?) {
@@ -60,7 +61,7 @@ private fun WidgetCard(h1: Double?, h2: Double?, year: Double?) {
         modifier = GlanceModifier
             .fillMaxSize()
             .clickable(actionStartActivity(MainActivity::class.java))
-            .background(cardColor)
+            .background(ImageProvider(R.drawable.widget_card))
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
