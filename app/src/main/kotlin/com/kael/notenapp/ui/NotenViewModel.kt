@@ -95,6 +95,7 @@ class NotenViewModel(private val context: Context) : ViewModel() {
         if (year == activeYear || year !in GradeStore.YEARS) return
         GradeStore.saveYear(context, activeYear, currentData)
         activeYear = year
+        GradeStore.setActiveYear(context, year)
         currentData = GradeStore.loadYear(context, year)
         _year.value = year
         _data.value = AppData(currentData.subjects.toMutableList(), currentData.entries.toMutableList(), currentData.config.copy(), currentData.entryHalf)

@@ -66,6 +66,15 @@ object GradeStore {
 
     fun save(context: Context, data: AppData) = saveYear(context, activeYear(context), data)
 
+    /** Switches the active year in the file without touching the year data (widget reads this immediately). */
+    fun setActiveYear(context: Context, year: Int) = synchronized(this) {
+        val root = root(context) ?: return
+        if (isLegacy(root)) return
+        val years = root.asJsonObject.getAsJsonObject("years")
+        val store = mutableMapOf<String, Any>("activeYear" to year, "years" to years)
+        file(context).writeText(gson.toJson(store))
+    }
+
     fun saveYear(context: Context, year: Int, data: AppData) = synchronized(this) {
         val f = file(context)
         val years = mutableMapOf<String, AppData>()
