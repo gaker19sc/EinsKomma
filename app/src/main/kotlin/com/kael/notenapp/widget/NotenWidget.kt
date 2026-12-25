@@ -8,7 +8,6 @@ import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
-import androidx.glance.ImageProvider
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
@@ -20,14 +19,12 @@ import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.padding
-import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.TextAlign
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.kael.notenapp.MainActivity
-import com.kael.notenapp.R
 import com.kael.notenapp.grade.GradeCalc
 import com.kael.notenapp.model.HalfYear
 import com.kael.notenapp.model.Scale
@@ -37,7 +34,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /**
- * Widget like before (H1 / H2 / Ende cells) but on a dark rounded card,
+ * Widget like before (H1 / H2 / Ende cells) on a dark card that fills the
+ * widget (launcher rounds the corners), cells stretch with the size,
  * resizable in both axes (3x1 up to 4x2); tapping opens the app.
  */
 class NotenWidget : GlanceAppWidget() {
@@ -52,6 +50,7 @@ class NotenWidget : GlanceAppWidget() {
 
 private val labelColor = ColorProvider(Color(0xFF9E9E9E))
 private val valueColor = ColorProvider(Color(0xFFF2F2F2))
+private val cardColor = ColorProvider(Color(0xFF161616))
 
 @Composable
 private fun WidgetCard(h1: Double?, h2: Double?, year: Double?) {
@@ -60,21 +59,20 @@ private fun WidgetCard(h1: Double?, h2: Double?, year: Double?) {
     Row(
         modifier = GlanceModifier
             .fillMaxSize()
-            .padding(6.dp)
             .clickable(actionStartActivity(MainActivity::class.java))
-            .background(ImageProvider(R.drawable.widget_card))
-            .padding(12.dp),
+            .background(cardColor)
+            .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        WidgetCell("H1", h1, valueStyle, labelStyle)
-        WidgetCell("H2", h2, valueStyle, labelStyle)
-        WidgetCell("Ende", year, valueStyle, labelStyle)
+        WidgetCell("H1", h1, valueStyle, labelStyle, GlanceModifier.defaultWeight())
+        WidgetCell("H2", h2, valueStyle, labelStyle, GlanceModifier.defaultWeight())
+        WidgetCell("Ende", year, valueStyle, labelStyle, GlanceModifier.defaultWeight())
     }
 }
 
 @Composable
-private fun WidgetCell(labelText: String, value: Double?, valueStyle: TextStyle, labelStyle: TextStyle) {
-    Column(modifier = GlanceModifier.width(62.dp)) {
+private fun WidgetCell(labelText: String, value: Double?, valueStyle: TextStyle, labelStyle: TextStyle, modifier: GlanceModifier) {
+    Column(modifier = modifier) {
         Text(labelText, style = labelStyle)
         Text(value?.let { GradeCalc.format(it, Scale.POINTS_15) } ?: "-", style = valueStyle)
     }
