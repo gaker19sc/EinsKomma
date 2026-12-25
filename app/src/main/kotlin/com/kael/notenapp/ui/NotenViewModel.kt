@@ -20,6 +20,8 @@ import com.kael.notenapp.untis.SessionStore
 import com.kael.notenapp.untis.UntisApi
 import com.kael.notenapp.untis.UntisApiException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -71,11 +73,15 @@ class NotenViewModel(private val context: Context) : ViewModel() {
 
     /** Reloads from disk and emits a fresh copy: subjects, grades and login status update without an app restart. */
     fun refreshFromStore() {
-        val loaded = GradeStore.loadYear(context, activeYear)
-        currentData = loaded
-        _data.value = AppData(loaded.subjects.toMutableList(), loaded.entries.toMutableList(), loaded.config.copy(), loaded.entryHalf)
-        _year.value = activeYear
-        _state.value = _state.value.copy(session = SessionStore.load(context))
+        viewModelScope.launch {
+            val (loaded, session) = withContext(Dispatchers.IO) {
+                GradeStore.loadYear(context, activeYear) to SessionStore.load(context)
+            }
+            currentData = loaded
+            _data.value = AppData(loaded.subjects.toMutableList(), loaded.entries.toMutableList(), loaded.config.copy(), loaded.entryHalf)
+            _year.value = activeYear
+            _state.value = _state.value.copy(session = session)
+        }
     }
 
     /** Re-reads the active year from the file (after an external change, e.g. legacy year assignment). */
@@ -99,10 +105,34 @@ class NotenViewModel(private val context: Context) : ViewModel() {
         // Copy first: currentData must never share its lists with the emitted value (LazyColumn reads stale indices).
         val copy = AppData(currentData.subjects.toMutableList(), currentData.entries.toMutableList(), currentData.config.copy(), currentData.entryHalf)
         block(copy)
-        GradeStore.saveYear(context, activeYear, copy)
         currentData = copy
         _data.value = copy
-        WidgetUpdater.updateAll(context)
+        schedulePersist()
+    }
+
+    private var saveJob: Job? = null
+    private var widgetJob: Job? = null
+
+    /** Persists and refreshes the widget off the main thread, coalescing rapid changes (e.g. slider drags). */
+    private fun schedulePersist() {
+        saveJob?.cancel()
+        val snapshot = currentData
+        saveJob = viewModelScope.launch {
+            delay(400)
+            withContext(Dispatchers.IO) { GradeStore.saveYear(context, activeYear, snapshot) }
+        }
+        widgetJob?.cancel()
+        widgetJob = viewModelScope.launch {
+            delay(800)
+            WidgetUpdater.updateAll(context)
+        }
+    }
+
+    /** Writes pending changes synchronously so nothing is lost when the app leaves the foreground. */
+    fun flushSaves() {
+        saveJob?.cancel()
+        widgetJob?.cancel()
+        GradeStore.saveYear(context, activeYear, currentData)
     }
 
     fun addSubject(name: String, teacher: String?) {

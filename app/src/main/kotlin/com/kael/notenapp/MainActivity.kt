@@ -25,6 +25,13 @@ import com.kael.notenapp.ui.SubjectDetailScreen
 import com.kael.notenapp.untis.SessionStore
 
 class MainActivity : ComponentActivity() {
+    private val notenVm by lazy { NotenViewModel(applicationContext) }
+
+    override fun onPause() {
+        super.onPause()
+        notenVm.flushSaves()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
@@ -38,7 +45,6 @@ class MainActivity : ComponentActivity() {
                 var selectedHalf by rememberSaveable { mutableStateOf<HalfYear?>(HalfYear.H1) }
                 var showSettings by remember { mutableStateOf(false) }
                 val loginVm = remember { LoginViewModel(applicationContext) }
-                val notenVm = remember { NotenViewModel(applicationContext) }
                 val data by notenVm.data.collectAsState()
                 LaunchedEffect(Unit) { if (data.entryHalf != selectedHalf) selectedHalf = data.entryHalf }
 

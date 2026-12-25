@@ -66,7 +66,7 @@ object GradeStore {
 
     fun save(context: Context, data: AppData) = saveYear(context, activeYear(context), data)
 
-    fun saveYear(context: Context, year: Int, data: AppData) {
+    fun saveYear(context: Context, year: Int, data: AppData) = synchronized(this) {
         val f = file(context)
         val years = mutableMapOf<String, AppData>()
         val oldRoot = root(context)

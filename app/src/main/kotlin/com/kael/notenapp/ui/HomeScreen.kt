@@ -79,7 +79,6 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
     val activeYear by vm.year.collectAsState()
     val subjects = data.subjects
     val showEnde = selectedHalf == null
-    val overall = GradeCalc.overallForMode(data, showEnde)
     val dark = isSystemInDarkTheme()
 
     var showAddDialog by remember { mutableStateOf(false) }
