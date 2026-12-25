@@ -15,6 +15,15 @@ Das Besondere: **Untis-Support.** Du meldest dich per QR-Code (oder manuell) mit
 - **Widgets** (Schnitt + Noten), **PDF-Export**, **eigene Fächer-Icons** mit Auto-Vorschlag nach Fachname
 - **Dark Mode** nach System-Einstellung, Notenfarbe verläuft rot→gelb→grün mit dem Wert
 
+## Screenshots
+
+Dark Mode mit Beispieldaten (siehe [`example_noten.json`](example_noten.json)):
+
+![Übersicht Halbjahr 1 mit Fächern und Schnitt](docs/screenshots/home.png)
+![Fach-Detail: Noten, Gewichtung, Override](docs/screenshots/subject.png)
+![Ende: Jahresschnitt über beide Halbjahre](docs/screenshots/ende.png)
+![Jahres-Dropdown: 11/12/13](docs/screenshots/years.png)
+
 ## Datenschutz
 
 Alle Daten (Fächer, Noten, Untis-Session) liegen ausschließlich lokal auf dem Gerät. Es gibt keinen eigenen Server und kein Konto. Die App spricht ausschließlich die Untis-API deiner Schule an, sobald du dich einloggst.

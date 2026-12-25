@@ -1,0 +1,31 @@
+{
+  "activeYear": 12,
+  "years": {
+    "12": {
+      "subjects": [
+        {"id": "s1", "name": "Mathe", "teacherName": "Herr Müller", "scale": "POINTS_15", "examSlot": "P1", "writtenPercentH1": 0.4, "writtenPercentH2": 0.4, "weight": 1.0},
+        {"id": "s2", "name": "Deutsch", "teacherName": "Frau Becker", "scale": "POINTS_15", "examSlot": "NONE", "writtenPercentH1": 0.4, "writtenPercentH2": 0.4, "weight": 1.0},
+        {"id": "s3", "name": "Englisch", "teacherName": "Mr. Wilson", "scale": "POINTS_15", "examSlot": "P2", "writtenPercentH1": 0.4, "writtenPercentH2": 0.4, "weight": 1.0},
+        {"id": "s4", "name": "Physik", "teacherName": "Herr Schmidt", "scale": "POINTS_15", "examSlot": "NONE", "writtenPercentH1": 0.4, "writtenPercentH2": 0.4, "weight": 1.0},
+        {"id": "s5", "name": "Geschichte", "teacherName": "Frau Jansen", "scale": "POINTS_15", "examSlot": "NONE", "writtenPercentH1": 0.4, "writtenPercentH2": 0.4, "weight": 1.0},
+        {"id": "s6", "name": "Sport", "teacherName": "Herr Klein", "scale": "POINTS_15", "examSlot": "NONE", "writtenPercentH1": 0.4, "writtenPercentH2": 0.4, "weight": 1.0}
+      ],
+      "entries": [
+        {"id": "e1", "subjectId": "s1", "type": "WRITTEN", "value": 13.5, "halfYear": "H1", "timestamp": 1735000000000, "weightPercent": 0.5},
+        {"id": "e2", "subjectId": "s1", "type": "ORAL", "value": 12.0, "halfYear": "H1", "timestamp": 1735000000001, "weightPercent": 0.5},
+        {"id": "e3", "subjectId": "s1", "type": "WRITTEN", "value": 14.0, "halfYear": "H2", "timestamp": 1735000000002, "weightPercent": 0.5},
+        {"id": "e4", "subjectId": "s2", "type": "WRITTEN", "value": 11.0, "halfYear": "H1", "timestamp": 1735000000003, "weightPercent": 0.5},
+        {"id": "e5", "subjectId": "s2", "type": "ORAL", "value": 13.0, "halfYear": "H1", "timestamp": 1735000000004, "weightPercent": 0.5},
+        {"id": "e6", "subjectId": "s3", "type": "WRITTEN", "value": 14.0, "halfYear": "H1", "timestamp": 1735000000005, "weightPercent": 0.5},
+        {"id": "e7", "subjectId": "s3", "type": "ORAL", "value": 15.0, "halfYear": "H1", "timestamp": 1735000000006, "weightPercent": 0.5},
+        {"id": "e8", "subjectId": "s4", "type": "WRITTEN", "value": 10.0, "halfYear": "H1", "timestamp": 1735000000007, "weightPercent": 0.5},
+        {"id": "e9", "subjectId": "s4", "type": "ORAL", "value": 11.0, "halfYear": "H1", "timestamp": 1735000000008, "weightPercent": 0.5},
+        {"id": "e10", "subjectId": "s5", "type": "WRITTEN", "value": 15.0, "halfYear": "H1", "timestamp": 1735000000009, "weightPercent": 0.5},
+        {"id": "e11", "subjectId": "s5", "type": "ORAL", "value": 14.0, "halfYear": "H1", "timestamp": 1735000000010, "weightPercent": 0.5},
+        {"id": "e12", "subjectId": "s6", "type": "ORAL", "value": 13.0, "halfYear": "H1", "timestamp": 1735000000011, "weightPercent": 0.5}
+      ],
+      "config": {},
+      "entryHalf": "H1"
+    }
+  }
+}
