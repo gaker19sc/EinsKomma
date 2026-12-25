@@ -2,15 +2,14 @@
 
 Eine native Android-Notenapp (Kotlin + Jetpack Compose) für die Oberstufe — als Alternative zu etablierten Noten-Apps wie Notan.
 
-Das Besondere: **Untis-Support.** Du meldest dich per QR-Code (oder manuell) mit deinem Untis-Konto an, und Fächer, Lehrer, Kurse und Leistungskurse werden automatisch importiert. Danach rechnet die App Noten und Schnitt pro Fach und Halbjahr — alles lokal auf dem Gerät.
+Das Besondere: **Untis-Support.** Du meldest dich per QR-Code (oder manuell) mit deinem Untis-Konto an, und Fächer und Lehrer werden automatisch importiert. Danach rechnet die App Noten und Schnitt pro Fach und Halbjahr — alles lokal auf dem Gerät.
 
 **Website & Download:** https://einskomma.netlify.app — APK direkt von der Website laden, ohne Umweg über GitHub.
 
 ## Features
 
-- **Untis-Login per QR-Code** (ML-Kit-Scanner) oder manuell; automatischer Import von Fächern, Lehrern und Kursarten (Grundkurs/Leistungskurs)
-- **Zwei Notenskalen**: 1–15 Punkte (Oberstufe) und 1–6 Noten (Mittel-/Unterstufe); Schnitt wird ungerundet in Noten angezeigt
-- **Halbjahr 1 / Halbjahr 2 / Ende** strikt getrennt; der App merkt sich das aktive Halbjahr
+- **Untis-Login per QR-Code** (ML-Kit-Scanner) oder manuell; automatischer Import von Fächern und Lehrern
+- **Halbjahr 1 / Halbjahr 2 / Ende** strikt getrennt
 - **Schriftlich & mündlich getrennt**, je max. 2 Noten, einstellbare Gewichtung pro Halbjahr per Slider
 - **Overrides** pro Note und Endnote-Setzung auf dem Ende-Screen; Override-Note zeigt die berechnete Note in Klammern
 - **Jahresschnitt** über beide Halbjahre, Leistungskurse mit einstellbarer Fach-Gewichtung
