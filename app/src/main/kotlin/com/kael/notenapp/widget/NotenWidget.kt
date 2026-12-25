@@ -1,6 +1,7 @@
 package com.kael.notenapp.widget
 
 import android.content.Context
+import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.TextUnit
@@ -9,7 +10,7 @@ import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.ImageProvider
-import androidx.glance.action.actionStartActivity
+import androidx.glance.LocalContext
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
@@ -57,10 +58,17 @@ private val valueColor = ColorProvider(Color(0xFFF2F2F2))
 private fun WidgetCard(h1: Double?, h2: Double?, year: Double?) {
     val valueStyle = TextStyle(color = valueColor, fontWeight = FontWeight.Bold, fontSize = TextUnit(16f, TextUnitType.Sp), textAlign = TextAlign.Center)
     val labelStyle = TextStyle(color = labelColor, fontSize = TextUnit(11f, TextUnitType.Sp), textAlign = TextAlign.Center)
+    val ctx = LocalContext.current
     Row(
         modifier = GlanceModifier
             .fillMaxSize()
-            .clickable(actionStartActivity(MainActivity::class.java))
+            .clickable {
+                ctx.startActivity(
+                    Intent(ctx, MainActivity::class.java)
+                        .putExtra("widget_year", year)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }
             .background(ImageProvider(R.drawable.widget_card))
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically

@@ -1,5 +1,6 @@
 package com.kael.notenapp
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -16,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.kael.notenapp.model.HalfYear
+import com.kael.notenapp.storage.GradeStore
 import com.kael.notenapp.ui.HomeScreen
 import com.kael.notenapp.ui.LoginScreen
 import com.kael.notenapp.ui.LoginViewModel
@@ -32,8 +34,19 @@ class MainActivity : ComponentActivity() {
         notenVm.flushSaves()
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        applyWidgetYear(intent)
+    }
+
+    private fun applyWidgetYear(intent: Intent) {
+        val year = intent.getIntExtra("widget_year", -1)
+        if (year in GradeStore.YEARS) notenVm.selectYear(year)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        applyWidgetYear(intent)
         setContent {
             val dark = isSystemInDarkTheme()
             MaterialTheme(
