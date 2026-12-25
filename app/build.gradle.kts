@@ -12,8 +12,8 @@ android {
         applicationId = "com.kael.notenapp"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "1.0.0"
     }
 
     buildFeatures {
@@ -34,6 +34,9 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+            // Signiert mit dem Debug-Keystore: gleiche Signatur wie das Debug-Install,
+            // aktualisiert auf dem Handy ohne deinstallieren.
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 }

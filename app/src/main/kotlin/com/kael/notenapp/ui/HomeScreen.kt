@@ -81,6 +81,8 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
     val activeYear by vm.year.collectAsState()
     val state by vm.state.collectAsState()
     val subjects = data.subjects
+    // Entries grouped once per data change instead of filtering per visible item.
+    val entriesBySubject = remember(data.entries) { data.entries.groupBy { it.subjectId } }
     val showEnde = selectedHalf == null
     val dark = isSystemInDarkTheme()
 
@@ -194,7 +196,7 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
                 }
                 LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(subjects, key = { it.id }) { subject ->
-                        val entries = data.entries.filter { e -> e.subjectId == subject.id }
+                        val entries = entriesBySubject[subject.id].orEmpty()
                         val final = if (pageEnde) GradeCalc.yearFinal(subject, entries) else GradeCalc.halfFinal(subject, entries, half)
                         Card(modifier = Modifier.fillMaxWidth().combinedClickable(onClick = { onOpenSubject(subject.id, selectedHalf) }, onLongClick = { contextMenuSubjectId = subject.id })) {
                             Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -312,7 +314,7 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     for (s in subjects) {
-                        val final = if (dh == null) GradeCalc.yearFinal(s, data.entries.filter { it.subjectId == s.id }) else GradeCalc.halfFinal(s, data.entries.filter { it.subjectId == s.id }, dh)
+                        val final = if (dh == null) GradeCalc.yearFinal(s, entriesBySubject[s.id].orEmpty()) else GradeCalc.halfFinal(s, entriesBySubject[s.id].orEmpty(), dh)
                         if (final != null) {
                             val w = s.weight
                             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

@@ -1,5 +1,8 @@
 package com.kael.notenapp.ui
 
+import android.content.Intent
+import android.net.Uri
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -118,6 +121,16 @@ fun SettingsScreen(vm: NotenViewModel, onBack: () -> Unit, onOpenLogin: () -> Un
                 Button(onClick = { exportLauncher.launch("noten-export.json") }, modifier = Modifier.fillMaxWidth()) { Text("Exportieren") }
                 Button(onClick = { pdfLauncher.launch("notenuebersicht.pdf") }, modifier = Modifier.fillMaxWidth()) { Text("Als PDF exportieren") }
                 Button(onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Importieren") }
+            }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Unterstützung", style = MaterialTheme.typography.titleMedium)
+                OutlinedButton(
+                    onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://ko-fi.com/gaker19/"))) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Kauf mir einen Kaffee") }
             }
         }
 
