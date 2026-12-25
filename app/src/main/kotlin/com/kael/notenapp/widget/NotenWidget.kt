@@ -1,7 +1,6 @@
 package com.kael.notenapp.widget
 
 import android.content.Context
-import android.content.res.Configuration
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.TextUnit
@@ -9,65 +8,72 @@ import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.ImageProvider
+import androidx.glance.action.actionStartActivity
+import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.provideContent
+import androidx.glance.background
 import androidx.glance.layout.Column
-import androidx.glance.layout.Row
+import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.height
 import androidx.glance.layout.padding
-import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
-import androidx.glance.text.TextAlign
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
+import com.kael.notenapp.MainActivity
+import com.kael.notenapp.R
 import com.kael.notenapp.grade.GradeCalc
 import com.kael.notenapp.model.HalfYear
+import com.kael.notenapp.model.Scale
 import com.kael.notenapp.storage.GradeStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
+/**
+ * Notan-style widget: dark rounded card with a title line and one large
+ * average value. Resizable (3x1 up to 4x2, both axes); tapping opens the app.
+ */
 class NotenWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val data = GradeStore.load(context)
-        val h1 = GradeCalc.overallAverage(data.subjects, data.entries, data.config, HalfYear.H1)
-        val h2 = GradeCalc.overallAverage(data.subjects, data.entries, data.config, HalfYear.H2)
-        val year = GradeCalc.overallAverage(data.subjects, data.entries, data.config, null)
-        provideContent { WidgetContent(h1, h2, year) }
+        val half = data.entryHalf
+        val avg = GradeCalc.overallAverage(data.subjects, data.entries, data.config, half)
+        val label = when (half) {
+            HalfYear.H1 -> "Halbjahr 1"
+            HalfYear.H2 -> "Halbjahr 2"
+            null -> "Gesamt"
+        }
+        provideContent { WidgetCard(label, avg) }
     }
 }
 
-private fun isDark(context: Context): Boolean =
-    (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-
-private object ThemeAwareColor : ColorProvider {
-    override fun getColor(context: Context): Color =
-        if (isDark(context)) Color(0xFFEAEAEA) else Color(0xFF1A1A1A)
-}
-
-private object ThemeAwareSubColor : ColorProvider {
-    override fun getColor(context: Context): Color =
-        if (isDark(context)) Color(0xFF9E9E9E) else Color(0xFF616161)
-}
+private val titleColor = ColorProvider(Color(0xFF9E9E9E))
+private val valueColor = ColorProvider(Color(0xFFF2F2F2))
 
 @Composable
-private fun WidgetContent(h1: Double?, h2: Double?, year: Double?) {
-    val valueStyle = TextStyle(color = ThemeAwareColor, fontWeight = FontWeight.Bold, fontSize = TextUnit(15f, TextUnitType.Sp), textAlign = TextAlign.Center)
-    val labelStyle = TextStyle(color = ThemeAwareSubColor, fontSize = TextUnit(11f, TextUnitType.Sp), textAlign = TextAlign.Center)
-    Row(modifier = GlanceModifier.fillMaxSize().padding(8.dp)) {
-        WidgetCell("H1", h1, valueStyle, labelStyle)
-        WidgetCell("H2", h2, valueStyle, labelStyle)
-        WidgetCell("Ende", year, valueStyle, labelStyle)
-    }
-}
-
-@Composable
-private fun WidgetCell(labelText: String, value: Double?, valueStyle: TextStyle, labelStyle: TextStyle) {
-    Column(modifier = GlanceModifier.width(62.dp)) {
-        Text(labelText, style = labelStyle)
-        Text(value?.let { GradeCalc.format(it, com.kael.notenapp.model.Scale.POINTS_15) } ?: "-", style = valueStyle)
+private fun WidgetCard(label: String, avg: Double?) {
+    val titleStyle = TextStyle(color = titleColor, fontSize = TextUnit(13f, TextUnitType.Sp))
+    val valueStyle = TextStyle(
+        color = valueColor,
+        fontWeight = FontWeight.Bold,
+        fontSize = TextUnit(32f, TextUnitType.Sp)
+    )
+    Column(
+        modifier = GlanceModifier
+            .fillMaxSize()
+            .padding(6.dp)
+            .clickable(actionStartActivity(MainActivity::class.java))
+            .background(ImageProvider(R.drawable.widget_card))
+            .padding(16.dp)
+    ) {
+        Text(label, style = titleStyle)
+        Spacer(modifier = GlanceModifier.height(6.dp))
+        Text(avg?.let { GradeCalc.format(it, Scale.POINTS_15) } ?: "-", style = valueStyle)
     }
 }
 
