@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
@@ -104,7 +106,12 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
     )
     LaunchedEffect(selectedHalf) {
         val target = when (selectedHalf) { HalfYear.H1 -> 0; HalfYear.H2 -> 1; null -> 2 }
-        if (pagerState.settledPage != target) pagerState.animateScrollToPage(target)
+        if (pagerState.settledPage != target) {
+            pagerState.animateScrollToPage(
+                target,
+                animationSpec = tween(350, easing = FastOutSlowInEasing),
+            )
+        }
     }
     val currentHalfState = rememberUpdatedState(selectedHalf)
     val currentChange = rememberUpdatedState(onHalfChange)
@@ -119,8 +126,8 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 8.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("EinsKomma", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Box {
                     IconButton(onClick = { yearMenuOpen = true }) { Icon(Icons.Default.ArrowDropDown, contentDescription = "Jahrgangsstufe wählen") }
@@ -169,7 +176,7 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
                 val pageEnde = half == null
                 val pageOverall = GradeCalc.overallAverage(data.subjects, data.entries, data.config, half)
                 val pageOverallColor = pageOverall?.let { gradeColor(it, dark) } ?: Color.Unspecified
-                Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Card(modifier = Modifier.fillMaxWidth().clickable { detailsHalf = half; showSchnittDetails = true }) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(if (pageEnde) "Jahresschnitt" else if (half == HalfYear.H1) "Halbjahr 1" else "Halbjahr 2", style = MaterialTheme.typography.titleMedium)
@@ -214,7 +221,7 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
                 }
             }
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.weight(1f)) {
                     SegmentedButton(selected = !showEnde && selectedHalf == HalfYear.H1, onClick = { onHalfChange(HalfYear.H1); vm.setEntryHalf(HalfYear.H1) }, shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3)) { Text("H1") }
                     SegmentedButton(selected = !showEnde && selectedHalf == HalfYear.H2, onClick = { onHalfChange(HalfYear.H2); vm.setEntryHalf(HalfYear.H2) }, shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3)) { Text("H2") }
