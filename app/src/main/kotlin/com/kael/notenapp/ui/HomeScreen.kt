@@ -309,10 +309,6 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
                                 }
                             }
                         }
-                        DropdownMenu(expanded = contextMenuSubjectId == subject.id, onDismissRequest = { contextMenuSubjectId = null }) {
-                            DropdownMenuItem(onClick = { contextMenuSubjectId = null; editSubjectId = subject.id; editName = subject.name; editTeacher = subject.teacherName ?: ""; editIconId = subject.iconId }, leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) }, text = { Text("Bearbeiten") })
-                            DropdownMenuItem(onClick = { contextMenuSubjectId = null; deleteSubjectId = subject.id }, leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) }, text = { Text("Löschen") })
-                        }
                     }
                 }
                 }
@@ -348,6 +344,30 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
             confirmButton = { Button(onClick = { vm.addSubject(addName, addTeacher); addName = ""; addTeacher = ""; showAddDialog = false }) { Text("Hinzufügen") } },
             dismissButton = { TextButton(onClick = { showAddDialog = false }) { Text("Abbrechen") } }
         )
+    }
+
+    if (contextMenuSubjectId != null) {
+        val subject = subjects.find { it.id == contextMenuSubjectId }
+        if (subject != null) {
+            AlertDialog(
+                onDismissRequest = { contextMenuSubjectId = null },
+                title = { Text(subject.name) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth().clickable { contextMenuSubjectId = null; editSubjectId = subject.id; editName = subject.name; editTeacher = subject.teacherName ?: ""; editIconId = subject.iconId }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Icon(Icons.Default.Edit, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
+                            Text("Bearbeiten", style = MaterialTheme.typography.bodyLarge)
+                        }
+                        Row(modifier = Modifier.fillMaxWidth().clickable { contextMenuSubjectId = null; deleteSubjectId = subject.id }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                            Text("Löschen", style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                },
+                confirmButton = {},
+                dismissButton = {},
+            )
+        }
     }
 
     if (editSubjectId != null) {
