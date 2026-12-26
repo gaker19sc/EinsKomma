@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -299,9 +298,9 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
                     modifier = Modifier.weight(1f).border(1.dp, MaterialTheme.colorScheme.outline, CircleShape).clip(CircleShape),
                 ) {
                     SegmentItem(modifier = Modifier.weight(1f), selected = !showEnde && selectedHalf == HalfYear.H1, label = "H1", onClick = { onHalfChange(HalfYear.H1); vm.setEntryHalf(HalfYear.H1) })
-                    Box(Modifier.width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outline))
+                    Box(Modifier.width(1.dp).height(44.dp).background(MaterialTheme.colorScheme.outline))
                     SegmentItem(modifier = Modifier.weight(1f), selected = !showEnde && selectedHalf == HalfYear.H2, label = "H2", onClick = { onHalfChange(HalfYear.H2); vm.setEntryHalf(HalfYear.H2) })
-                    Box(Modifier.width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outline))
+                    Box(Modifier.width(1.dp).height(44.dp).background(MaterialTheme.colorScheme.outline))
                     SegmentItem(modifier = Modifier.weight(1f), selected = showEnde, label = "Ende", onClick = { onHalfChange(null) })
                 }
                 if (!showEnde) {
