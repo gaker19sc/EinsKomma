@@ -100,7 +100,7 @@ fun SubjectDetailScreen(vm: NotenViewModel, subjectId: String, entryHalf: HalfYe
                 // Ende mode: only the finale override is shown/set, no entries or weightings.
                 val final = GradeCalc.yearFinal(subject, entries)
                 val computed = GradeCalc.computedYear(subject, entries)
-                Card(modifier = Modifier.fillMaxWidth()) {
+                EKCard(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text("Endnote", style = MaterialTheme.typography.titleMedium)
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -123,7 +123,7 @@ fun SubjectDetailScreen(vm: NotenViewModel, subjectId: String, entryHalf: HalfYe
                 val half = entryHalf!!
                 val currentOverride = if (half == HalfYear.H1) subject.overrideH1 else subject.overrideH2
                 val final = GradeCalc.halfFinal(subject, entries, half)
-                Card(modifier = Modifier.fillMaxWidth()) {
+                EKCard(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(if (half == HalfYear.H1) "Endnote Halbjahr 1" else "Endnote Halbjahr 2", style = MaterialTheme.typography.titleMedium)
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -138,7 +138,7 @@ fun SubjectDetailScreen(vm: NotenViewModel, subjectId: String, entryHalf: HalfYe
                     }
                 }
 
-                Card(modifier = Modifier.fillMaxWidth()) {
+                EKCard(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(if (half == HalfYear.H1) "Gewichtung Halbjahr 1" else "Gewichtung Halbjahr 2", style = MaterialTheme.typography.titleMedium)
                         val writtenPercent = if (half == HalfYear.H1) subject.writtenPercentH1 else subject.writtenPercentH2
@@ -167,7 +167,7 @@ fun SubjectDetailScreen(vm: NotenViewModel, subjectId: String, entryHalf: HalfYe
                     }
                 }
 
-                Card(modifier = Modifier.fillMaxWidth()) {
+                EKCard(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Gewichtung für den Schnitt", style = MaterialTheme.typography.titleMedium)
                         Slider(
@@ -183,7 +183,7 @@ fun SubjectDetailScreen(vm: NotenViewModel, subjectId: String, entryHalf: HalfYe
                 for (type in listOf(GradeType.WRITTEN, GradeType.ORAL)) {
                     val typeEntries = entries.filter { it.halfYear == half && it.type == type }.sortedBy { it.timestamp }
                     if (typeEntries.isEmpty()) continue
-                    Card(modifier = Modifier.fillMaxWidth()) {
+                    EKCard(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(if (type == GradeType.WRITTEN) "Schriftlich" else "Mündlich", style = MaterialTheme.typography.titleSmall)
                             for (e in typeEntries) {

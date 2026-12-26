@@ -9,6 +9,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -26,6 +27,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -39,6 +41,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -93,6 +96,22 @@ private fun SegmentItem(modifier: Modifier, selected: Boolean, label: String, on
     ) {
         Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
     }
+}
+
+@Composable
+fun EKCard(
+    modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(20.dp),
+    content: @Composable () -> Unit,
+) {
+    Surface(
+        modifier = modifier,
+        shape = shape,
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+        content = content,
+    )
 }
 
 @Composable
@@ -206,7 +225,7 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
                 Column(modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val listState = rememberLazyListState()
                 LaunchedEffect(sortMode) { listState.scrollToItem(0) }
-                Card(modifier = Modifier.fillMaxWidth().clickable { detailsHalf = half; showSchnittDetails = true }, shape = RoundedCornerShape(20.dp)) {
+                EKCard(modifier = Modifier.fillMaxWidth().clickable { detailsHalf = half; showSchnittDetails = true }, shape = RoundedCornerShape(20.dp)) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(if (pageEnde) "Jahresschnitt" else if (half == HalfYear.H1) "Halbjahr 1" else "Halbjahr 2", style = MaterialTheme.typography.titleMedium)
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -259,7 +278,7 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
                     items(sortedSubjects, key = { it.id }) { subject ->
                         val entries = entriesBySubject[subject.id].orEmpty()
                         val final = if (pageEnde) GradeCalc.yearFinal(subject, entries) else GradeCalc.halfFinal(subject, entries, half)
-                        Card(modifier = Modifier.fillMaxWidth()
+                        EKCard(modifier = Modifier.fillMaxWidth()
                             .combinedClickable(
                                 onClick = { onOpenSubject(subject.id, selectedHalf) },
                                 onLongClick = { contextMenuSubjectId = subject.id },

@@ -78,11 +78,15 @@ class MainActivity : ComponentActivity() {
             val dark = isSystemInDarkTheme()
             MaterialTheme(
                 colorScheme = if (dark) darkColorScheme(
+                    background = Color(0xFF1C1B1F),
                     surface = Color(0xFF232128),
                     surfaceContainer = Color(0xFF232128),
                     surfaceContainerHigh = Color(0xFF2E2B33),
                     outline = Color(0xFF4A4458),
-                ) else lightColorScheme(),
+                ) else lightColorScheme(
+                    background = Color(0xFFFFFBFE),
+                    surface = Color(0xFFF3EDF7),
+                ),
             ) {
                 var screen by remember { mutableStateOf(if (SessionStore.load(applicationContext) != null) "home" else "login") }
                 var selectedSubjectId by remember { mutableStateOf<String?>(null) }

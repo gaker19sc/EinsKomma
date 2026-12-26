@@ -112,7 +112,7 @@ fun SettingsScreen(vm: NotenViewModel, onBack: () -> Unit, onOpenLogin: () -> Un
             Text("v" + com.kael.notenapp.BuildConfig.VERSION_NAME, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
-        Card(modifier = Modifier.fillMaxWidth()) {
+        EKCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Untis-Konto", style = MaterialTheme.typography.titleMedium)
                 if (session == null) {
@@ -130,7 +130,7 @@ fun SettingsScreen(vm: NotenViewModel, onBack: () -> Unit, onOpenLogin: () -> Un
             }
         }
 
-        Card(modifier = Modifier.fillMaxWidth()) {
+        EKCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Konto & Sync (Cloud)", style = MaterialTheme.typography.titleMedium)
                 if (syncState.email == null) {
@@ -195,7 +195,7 @@ fun SettingsScreen(vm: NotenViewModel, onBack: () -> Unit, onOpenLogin: () -> Un
             )
         }
 
-        Card(modifier = Modifier.fillMaxWidth()) {
+        EKCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Daten", style = MaterialTheme.typography.titleMedium)
                 Button(onClick = { exportLauncher.launch("noten-export.json") }, modifier = Modifier.fillMaxWidth()) { Text("Exportieren") }
@@ -204,7 +204,7 @@ fun SettingsScreen(vm: NotenViewModel, onBack: () -> Unit, onOpenLogin: () -> Un
             }
         }
 
-        Card(modifier = Modifier.fillMaxWidth()) {
+        EKCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Unterstützung", style = MaterialTheme.typography.titleMedium)
                 OutlinedButton(
