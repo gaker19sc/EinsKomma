@@ -449,9 +449,8 @@ async function resolveSync(){
   const remote = res.remote;
   const localN = countSubjects(store);
   const remoteN = remote ? countSubjects(remote.data) : 0;
-  if(remote && remoteN > 0 && localN === 0){ applyRemote(remote); }
+  if(remote && remoteN > 0){ applyRemote(remote); }
   else if(localN > 0 && !remote){ schedulePush(); }
-  else if(localN > 0 && remoteN > 0 && normRoot(store) !== normRoot(remote.data)){ const cloudMs = Date.parse(remote.updated_at)||0; const localMs = store.syncMeta?.localUpdatedAt || 0; if (cloudMs >= localMs) applyRemote(remote); else schedulePush(); }
 }
 async function afterLogin() {
   if (sbUser) await resolveSync();
