@@ -78,6 +78,9 @@ object GradeCalc {
         add(6.0 to "6")
     }
 
+    /** Picker steps for POINTS_15: 15 down to 0. Ascending list order = descending points; the lone 0 sits centered. */
+    val POINTS15_STEPS: List<Pair<Double, String>> = (15 downTo 0).map { it.toDouble() to it.toString() }
+
     /** Nearest NOTES_6 step label for a value, e.g. 3.33 -> "3-", 0.67 -> "1+". */
     fun noteLabel(value: Double): String {
         var best = NOTES6_STEPS[0]

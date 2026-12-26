@@ -194,7 +194,7 @@ function autoIconId(name) {
   if (n.startsWith("ph") || n.includes("phys")) return "atom";
   if (n.startsWith("ch") || n.includes("chem")) return "flask";
   if (n.startsWith("bi") || n.includes("bio")) return "dna";
-  if (n.startsWith("geo") || n.includes("erde")) return "earth";
+  if (n.startsWith("geo") || n.includes("erde") || n.includes("erdkunde") || n.includes("geografie")) return "earth";
   if (n.startsWith("ek")) return "earth";
   if (n.startsWith("ge") || n.includes("gesch")) return "history";
   if (n.startsWith("ku") || n.includes("kunst")) return "palette";
@@ -344,14 +344,14 @@ async function sbSignIn(email, pass) {
   const r = await fetch(SB_URL + "/auth/v1/token?grant_type=password", { method: "POST", headers: sbH(), body: JSON.stringify({ email, password: pass }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) return { error: j.msg || j.message || ("HTTP " + r.status) };
-  sbUser = j.user; sbStore({ access: j.access_token, refresh: j.refresh_token });
+  sbUser = j.user; sbStore({ access: j.access_token, refresh: j.refresh_token, exp: j.expires_at });
   return { data: j };
 }
 async function sbSignUp(email, pass) {
   const r = await fetch(SB_URL + "/auth/v1/signup", { method: "POST", headers: sbH(), body: JSON.stringify({ email, password: pass }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) return { error: j.msg || j.message || ("HTTP " + r.status) };
-  if (j.access_token) { sbUser = j.user; sbStore({ access: j.access_token, refresh: j.refresh_token }); }
+  if (j.access_token) { sbUser = j.user; sbStore({ access: j.access_token, refresh: j.refresh_token, exp: j.expires_at }); }
   return { data: j };
 }
 async function sbRestore() {
@@ -361,11 +361,11 @@ async function sbRestore() {
   let u = await fetch(SB_URL + "/auth/v1/user", { headers: sbH(tok) });
   if (u.status === 401) {
     const rr = await fetch(SB_URL + "/auth/v1/token?grant_type=refresh_token", { method: "POST", headers: sbH(), body: JSON.stringify({ refresh_token: s.refresh }) });
-    if (!rr.ok) { sbClear(); return null; }
-    const nj = await rr.json(); tok = nj.access_token; sbStore({ access: tok, refresh: nj.refresh_token });
+    if (!rr.ok) { if (rr.status === 400 || rr.status === 401) sbClear(); return null; }
+    const nj = await rr.json(); tok = nj.access_token; sbStore({ access: tok, refresh: nj.refresh_token, exp: nj.expires_at });
     u = await fetch(SB_URL + "/auth/v1/user", { headers: sbH(tok) });
   }
-  if (!u.ok) { sbClear(); return null; }
+  if (!u.ok) { if (u.status === 401 || u.status === 403) sbClear(); return null; }
   sbUser = await u.json();
   return sbUser;
 }
@@ -374,9 +374,14 @@ async function sbRefreshTok() {
   let s = null; try { s = JSON.parse(localStorage.getItem(SB_SESS) || "null"); } catch {}
   if (!s || !s.refresh) return null;
   const rr = await fetch(SB_URL + "/auth/v1/token?grant_type=refresh_token", { method: "POST", headers: sbH(), body: JSON.stringify({ refresh_token: s.refresh }) });
-  if (!rr.ok) { sbClear(); return null; }
-  const nj = await rr.json(); sbStore({ access: nj.access_token, refresh: nj.refresh_token });
+  if (!rr.ok) { if (rr.status === 400 || rr.status === 401) sbClear(); return null; }
+  const nj = await rr.json(); sbStore({ access: nj.access_token, refresh: nj.refresh_token, exp: nj.expires_at });
   return nj.access_token;
+}
+/** Proactively refresh the access token shortly before it expires (Supabase tokens live ~1h). */
+async function sbEnsureFresh() {
+  if (!sbTok || !sbTok.exp) return;
+  if (Date.now() / 1000 > sbTok.exp - 60) await sbRefreshTok().catch(() => {});
 }
 async function sbSignOut() { try { await fetch(SB_URL + "/auth/v1/logout", { method: "POST", headers: sbH(sbTok && sbTok.access) }); } catch {} sbClear(); }
 function schedulePush() {
@@ -386,6 +391,7 @@ function schedulePush() {
 }
 async function pushRemote() {
   if (!sbUser || !sbTok) return;
+  await sbEnsureFresh();
   try {
     let r = await fetch(SB_URL + "/rest/v1/grade_store", { method: "POST", headers: Object.assign(sbH(sbTok.access), { Prefer: "resolution=merge-duplicates,return=minimal" }), body: JSON.stringify([{ user_id: sbUser.id, data: store, updated_at: new Date().toISOString() }]) });
     if (r.status === 401) { const t2 = await sbRefreshTok(); if (t2) r = await fetch(SB_URL + "/rest/v1/grade_store", { method: "POST", headers: Object.assign(sbH(t2), { Prefer: "resolution=merge-duplicates,return=minimal" }), body: JSON.stringify([{ user_id: sbUser.id, data: store, updated_at: new Date().toISOString() }]) }); }
@@ -410,7 +416,7 @@ async function pullRemote() {
 }
 function countSubjects(root){ let n=0; for (const y of Object.values((root&&root.years)||{})) n += ((y&&y.subjects)||[]).length; return n; }
 function fmtSync(ms){ if(!ms) return "nie"; return new Date(ms).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}); }
-async function fetchRemote(silent){ if(!sbUser||!sbTok) return { remote: null, error: false }; try { let r = await fetch(SB_URL + "/rest/v1/grade_store?select=data,updated_at&user_id=eq." + sbUser.id, { headers: sbH(sbTok.access) }); if(r.status === 401){ const t2 = await sbRefreshTok(); if(t2) r = await fetch(SB_URL + "/rest/v1/grade_store?select=data,updated_at&user_id=eq." + sbUser.id, { headers: sbH(t2) }); } if(!r.ok){ if(!silent) toast("Sync fehlgeschlagen: HTTP " + r.status); return { remote: null, error: true }; } const j = await r.json(); return { remote: Array.isArray(j) ? j[0] : null, error: false }; } catch(e){ if(!silent) toast("Sync fehlgeschlagen: " + e.message); return { remote: null, error: true }; } }
+async function fetchRemote(silent){ if(!sbUser||!sbTok) return { remote: null, error: false }; try { await sbEnsureFresh(); let r = await fetch(SB_URL + "/rest/v1/grade_store?select=data,updated_at&user_id=eq." + sbUser.id, { headers: sbH(sbTok.access) }); if(r.status === 401){ const t2 = await sbRefreshTok(); if(t2) r = await fetch(SB_URL + "/rest/v1/grade_store?select=data,updated_at&user_id=eq." + sbUser.id, { headers: sbH(t2) }); } if(!r.ok){ if(!silent) toast("Sync fehlgeschlagen: HTTP " + r.status); return { remote: null, error: true }; } const j = await r.json(); return { remote: Array.isArray(j) ? j[0] : null, error: false }; } catch(e){ if(!silent) toast("Sync fehlgeschlagen: " + e.message); return { remote: null, error: true }; } }
 function normRoot(root){ return JSON.stringify({ activeYear: root.activeYear, years: root.years }); }
 function applyRemote(remote){ const ms = Date.parse(remote.updated_at)||0; const data = remote.data || {}; store = { activeYear: data.activeYear, years: data.years, syncMeta: { lastPull: Date.now(), lastSeen: ms, localUpdatedAt: ms } }; persist(); toast("Cloud-Stand übernommen"); }
 let pendingConflict = null;
@@ -502,7 +508,7 @@ function mut(fn) { const d = currentData(); fn(d); saveCurrent(d); render(); if 
 function uid() { return crypto.randomUUID ? crypto.randomUUID() : "id-" + Date.now() + "-" + Math.random().toString(36).slice(2); }
 
 /* ---------- App state ---------- */
-const S = { screen: "home", subjectId: null, half: currentData().entryHalf ?? "H1", yearMenu: false };
+const S = { screen: "home", subjectId: null, half: currentData().entryHalf ?? "H1", yearMenu: false, sortMode: "custom" };
 
 const $ = (sel) => document.querySelector(sel);
 const app = $("#app");
@@ -530,8 +536,27 @@ function parsePoints(str) {
   return Number.isFinite(v) && v >= 0 && v <= 15 ? v : null;
 }
 
-function notesPickerHtml(selected) {
-  return `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0">${GradeCalc.NOTES6_STEPS.map((st, i) => `<button class="${selected != null && Math.abs(selected - st[0]) < 1e-6 ? "btn" : "btn outline"} note-chip" data-step="${i}"${i === GradeCalc.NOTES6_STEPS.length - 1 ? ' style="grid-column:2"' : ""}>${st[1]}</button>`).join("")}</div>`;
+const POINTS15_STEPS = Array.from({ length: 16 }, (_, i) => [15 - i, String(15 - i)]);
+function notesPickerHtml(selected, scale) {
+  const steps = scale === "NOTES_6" ? GradeCalc.NOTES6_STEPS : POINTS15_STEPS;
+  return `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0">${steps.map((st, i) => `<button class="${selected != null && Math.abs(selected - st[0]) < 1e-6 ? "btn" : "btn outline"} note-chip" data-step="${i}"${i === steps.length - 1 ? ' style="grid-column:2"' : ""}>${st[1]}</button>`).join("")}</div>`;
+}
+
+const SORT_MODES = [["custom", "Eigene"], ["az", "A–Z"], ["za", "Z–A"], ["gAsc", "Note ↑"], ["gDesc", "Note ↓"]];
+function customOrdered(subjects) {
+  let ids = []; try { ids = JSON.parse(localStorage.getItem("ekSortOrder") || "[]"); } catch {}
+  const out = ids.map(id => subjects.find(s => s.id === id)).filter(Boolean);
+  const seen = new Set(ids);
+  out.push(...subjects.filter(s => !seen.has(s.id)));
+  return out;
+}
+function reorderSubject(id, newIndex) {
+  const list = customOrdered(currentData().subjects).map(s => s.id);
+  const from = list.indexOf(id); if (from < 0) return;
+  list.splice(from, 1);
+  list.splice(Math.max(0, Math.min(newIndex, list.length)), 0, id);
+  localStorage.setItem("ekSortOrder", JSON.stringify(list));
+  render();
 }
 
 /* ================= HOME ================= */
@@ -542,6 +567,12 @@ function renderHome() {
   const showEnde = half === null;
   const overall = GradeCalc.overallAverage(subjects, d.entries, half);
   const pageScale = scaleFor(store.activeYear);
+  const dispVal = (s) => { const f = d.entries.filter(e => e.subjectId === s.id); const ov = showEnde ? s.finaleOverride : (half === "H1" ? s.overrideH1 : s.overrideH2); return ov != null ? ov : (showEnde ? GradeCalc.yearFinal(s, f) : GradeCalc.halfFinal(s, f, half)); };
+  let list;
+  if (S.sortMode === "az") list = subjects.slice().sort((a, b) => a.name.localeCompare(b.name, "de"));
+  else if (S.sortMode === "za") list = subjects.slice().sort((a, b) => b.name.localeCompare(a.name, "de"));
+  else if (S.sortMode === "gAsc" || S.sortMode === "gDesc") list = subjects.slice().sort((a, b) => { const x = dispVal(a), y = dispVal(b); if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return S.sortMode === "gAsc" ? x - y : y - x; });
+  else list = customOrdered(subjects);
 
   app.innerHTML = `
     <div class="header">
@@ -556,7 +587,10 @@ function renderHome() {
           <div class="title" style="font-size:15px">${showEnde ? "Jahresschnitt" : half === "H1" ? "Halbjahr 1" : "Halbjahr 2"}</div>
           <div class="display" style="color:${overall != null ? gradeColor(overall, pageScale) : "var(--on-var)"}">${overall != null ? GradeCalc.formatOverallForScale(overall, pageScale) : "-"}</div>
         </div>
-        ${subjects.map(s => {
+        <div class="row" style="gap:6px;overflow-x:auto;padding:2px 0">
+          ${SORT_MODES.map(([m, l]) => `<button class="${S.sortMode === m ? "btn" : "btn outline"}" style="font-size:12px;padding:5px 12px;flex:none" data-sort="${m}">${l}</button>`).join("")}
+        </div>
+        ${list.map(s => {
           const f = d.entries.filter(e => e.subjectId === s.id);
           const ov = showEnde ? s.finaleOverride : (half === "H1" ? s.overrideH1 : s.overrideH2);
           const val = ov != null ? ov : (showEnde ? GradeCalc.yearFinal(s, f) : GradeCalc.halfFinal(s, f, half));
@@ -584,24 +618,49 @@ function renderHome() {
   app.querySelectorAll(".segmented button").forEach(b => b.onclick = () => setHalf(b.dataset.half === "ende" ? null : b.dataset.half));
   const fab = $("#add-subject"); if (fab) fab.onclick = addSubjectDialog;
   $("#schnitt-card").onclick = () => schnittDetails(half);
+  app.querySelectorAll("[data-sort]").forEach(b => b.onclick = () => { S.sortMode = b.dataset.sort; render(); });
   bindSubjectCards();
   bindSwipe();
 }
 
 function bindSubjectCards() {
+  const custom = S.sortMode === "custom";
   app.querySelectorAll(".subject-card").forEach(card => {
     const id = card.dataset.subject;
-    let pressTimer = null, longPressed = false, sx = 0, sy = 0;
-    const start = (e) => { longPressed = false; sx = e.clientX; sy = e.clientY; pressTimer = setTimeout(() => { longPressed = true; subjectMenu(id); }, 500); };
+    let pressTimer = null, longPressed = false, sx = 0, sy = 0, cx = 0, cy = 0, pid = null;
+    let dragging = false, dy = 0;
+    const endDrag = () => { dragging = false; card.style.transform = ""; card.style.zIndex = ""; card.style.touchAction = ""; };
+    const start = (e) => { longPressed = false; dragging = false; dy = 0; sx = cx = e.clientX; sy = cy = e.clientY; pid = e.pointerId;
+      pressTimer = setTimeout(() => {
+        if (custom && Math.abs(cx - sx) + Math.abs(cy - sy) > 12) {
+          dragging = true; clearTimeout(pressTimer); pressTimer = null;
+          card.style.touchAction = "none"; card.style.zIndex = 5; card.style.position = "relative";
+          try { card.setPointerCapture(pid); } catch {}
+        } else { longPressed = true; subjectMenu(id); }
+      }, 500); };
     const cancel = () => clearTimeout(pressTimer);
     card.addEventListener("pointerdown", start);
+    card.addEventListener("pointermove", (e) => {
+      cx = e.clientX; cy = e.clientY;
+      if (dragging) { dy = e.clientY - sy; card.style.transform = `translateY(${dy}px)`; return; }
+      if (longPressed) return;
+      if (Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy) > 8) cancel();
+    });
     card.addEventListener("pointerup", (e) => {
       cancel();
+      if (dragging) {
+        endDrag();
+        const rect = card.getBoundingClientRect();
+        const mid = rect.top + rect.height / 2;
+        let target = 0;
+        for (const c of app.querySelectorAll(".subject-card")) { if (c === card) continue; const r = c.getBoundingClientRect(); if (r.top + r.height / 2 < mid) target++; }
+        reorderSubject(id, target);
+        return;
+      }
       const moved = Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy);
       if (!longPressed && !dialogStack.length && moved <= 10) openSubject(id);
     });
-    card.addEventListener("pointercancel", cancel);
-    card.addEventListener("pointermove", (e) => { if (Math.abs(e.movementX) + Math.abs(e.movementY) > 8) cancel(); });
+    card.addEventListener("pointercancel", () => { cancel(); endDrag(); });
     card.addEventListener("contextmenu", (e) => { e.preventDefault(); if (longPressed || dialogStack.length) return; subjectMenu(id); });
   });
 }
@@ -820,19 +879,12 @@ function renderSubject() {
     app.querySelectorAll("[data-del-entry]").forEach(b => b.onclick = () => mut(d => d.entries = d.entries.filter(e => e.id !== b.dataset.delEntry)));
     app.querySelectorAll("[data-edit-entry]").forEach(b => b.onclick = () => {
       const e = d.entries.find(x => x.id === b.dataset.editEntry); if (!e) return;
-      if (s.scale === "NOTES_6") {
-        let sel = null;
-        const paint = () => { $("#ev-wrap").innerHTML = notesPickerHtml(sel); $("#ev-wrap").querySelectorAll(".note-chip").forEach(c => c.onclick = () => { sel = GradeCalc.NOTES6_STEPS[parseInt(c.dataset.step)][0]; paint(); }); $("#ev-ok").disabled = sel == null; };
-        dialog(`<h3>Note bearbeiten</h3><div id="ev-wrap"></div><div class="actions"><button class="btn text" onclick="closeDialog()">Abbrechen</button><button class="btn" id="ev-ok">Speichern</button></div>`);
-        paint();
-        $("#ev-ok").onclick = () => { if (sel == null) return; mut(dd => dd.entries.forEach(x => { if (x.id === e.id) x.value = sel; })); closeDialog(); };
-      } else {
-      dialog(`<h3>Note bearbeiten</h3>
-        <label class="field-label">Punkte (0..15)</label><input class="field" id="ev" value="${String(e.value).replace(".", ",")}">
-        <div class="actions"><button class="btn text" onclick="closeDialog()">Abbrechen</button><button class="btn" id="ev-ok">Speichern</button></div>`);
-      const ok = () => { const v = parsePoints($("#ev").value); if (v == null) return; mut(dd => dd.entries.forEach(x => { if (x.id === e.id) x.value = v; })); closeDialog(); };
-      $("#ev-ok").onclick = ok;
-      }
+      const steps = s.scale === "NOTES_6" ? GradeCalc.NOTES6_STEPS : POINTS15_STEPS;
+      let sel = e.value;
+      dialog(`<h3>Note bearbeiten</h3><div id="ev-wrap"></div><div class="actions"><button class="btn text" onclick="closeDialog()">Abbrechen</button><button class="btn" id="ev-ok">Speichern</button></div>`);
+      const paint = () => { $("#ev-wrap").innerHTML = notesPickerHtml(sel, s.scale); $("#ev-wrap").querySelectorAll(".note-chip").forEach(c => c.onclick = () => { sel = steps[parseInt(c.dataset.step)][0]; paint(); }); $("#ev-ok").disabled = sel == null; };
+      paint();
+      $("#ev-ok").onclick = () => { if (sel == null) return; mut(dd => dd.entries.forEach(x => { if (x.id === e.id) x.value = sel; })); closeDialog(); };
     });
     app.querySelectorAll("[data-entry-weight]").forEach(sl => {
       const id = sl.dataset.entryWeight;
@@ -855,26 +907,26 @@ function addEntryDialog() {
   const d = currentData();
   const half = S.half;
   const s = d.subjects.find(x => x.id === S.subjectId);
-  const notes6 = s && s.scale === "NOTES_6";
+  const steps = s && s.scale === "NOTES_6" ? GradeCalc.NOTES6_STEPS : POINTS15_STEPS;
   let type = "WRITTEN";
   let sel = null;
   dialog(`<h3>Note hinzufügen</h3>
     <div class="row"><button class="btn" id="t-w">Schriftlich</button><button class="btn outline" id="t-o">Mündlich</button></div>
-    ${notes6 ? `<div id="av-wrap"></div>` : `<label class="field-label">Punkte (0..15)</label><input class="field" id="av" inputmode="decimal" autofocus>`}
+    <div id="av-wrap"></div>
     <div class="actions"><button class="btn text" onclick="closeDialog()">Abbrechen</button><button class="btn" id="av-ok">Hinzufügen</button></div>`);
   const paint = () => {
     $("#t-w").className = type === "WRITTEN" ? "btn" : "btn outline";
     $("#t-o").className = type === "ORAL" ? "btn" : "btn outline";
     const count = d.entries.filter(e => e.subjectId === S.subjectId && e.type === type && e.halfYear === half).length;
     $("#av-ok").textContent = count >= MAX_ENTRIES_PER_TYPE ? "Maximal 2" : "Hinzufügen";
-    $("#av-ok").disabled = count >= MAX_ENTRIES_PER_TYPE || (notes6 && sel == null);
-    if (notes6) { $("#av-wrap").innerHTML = notesPickerHtml(sel); $("#av-wrap").querySelectorAll(".note-chip").forEach(c => c.onclick = () => { sel = GradeCalc.NOTES6_STEPS[parseInt(c.dataset.step)][0]; paint(); }); }
+    $("#av-ok").disabled = count >= MAX_ENTRIES_PER_TYPE || sel == null;
+    $("#av-wrap").innerHTML = notesPickerHtml(sel, s && s.scale); $("#av-wrap").querySelectorAll(".note-chip").forEach(c => c.onclick = () => { sel = steps[parseInt(c.dataset.step)][0]; paint(); });
   };
   $("#t-w").onclick = () => { type = "WRITTEN"; paint(); };
   $("#t-o").onclick = () => { type = "ORAL"; paint(); };
   paint();
   const ok = () => {
-    const v = notes6 ? sel : parsePoints($("#av").value); if (v == null) return;
+    const v = sel; if (v == null) return;
     mut(dd => {
       if (dd.entries.filter(e => e.subjectId === S.subjectId && e.type === type && e.halfYear === half).length >= MAX_ENTRIES_PER_TYPE) return;
       dd.entries.push({ id: uid(), subjectId: S.subjectId, type, value: v, halfYear: half, timestamp: Date.now(), weightPercent: 0.5 });
@@ -886,20 +938,19 @@ function addEntryDialog() {
 
 function overrideDialog(kind) {
   const s = currentData().subjects.find(x => x.id === S.subjectId);
-  const notes6 = s && s.scale === "NOTES_6";
+  const steps = s && s.scale === "NOTES_6" ? GradeCalc.NOTES6_STEPS : POINTS15_STEPS;
   let sel = null;
   dialog(`<h3>Endnote setzen</h3>
-    ${notes6 ? `<div id="ov-wrap"></div>` : `<label class="field-label">Punkte (0..15)</label><input class="field" id="ov" inputmode="decimal" autofocus>`}
+    <div id="ov-wrap"></div>
     <div class="actions"><button class="btn text" onclick="closeDialog()">Abbrechen</button><button class="btn" id="ov-ok">Speichern</button></div>`);
   const paint = () => {
-    if (!notes6) return;
-    $("#ov-wrap").innerHTML = notesPickerHtml(sel);
-    $("#ov-wrap").querySelectorAll(".note-chip").forEach(c => c.onclick = () => { sel = GradeCalc.NOTES6_STEPS[parseInt(c.dataset.step)][0]; paint(); });
+    $("#ov-wrap").innerHTML = notesPickerHtml(sel, s && s.scale);
+    $("#ov-wrap").querySelectorAll(".note-chip").forEach(c => c.onclick = () => { sel = steps[parseInt(c.dataset.step)][0]; paint(); });
     $("#ov-ok").disabled = sel == null;
   };
   paint();
   const ok = () => {
-    const v = notes6 ? sel : parsePoints($("#ov").value); if (v == null) return;
+    const v = sel; if (v == null) return;
     mut(d => d.subjects.forEach(x => {
       if (x.id !== S.subjectId) return;
       if (kind === "finale") x.finaleOverride = v;
@@ -915,7 +966,7 @@ function renderSettings() {
   app.innerHTML = `
     <div class="row" style="padding:4px 2px">
       <button class="icon-btn" id="back">${ui("back", 22)}</button>
-      <span class="title" style="font-size:22px">Einstellungen</span><span style="margin-left:auto;font-size:11px;color:var(--muted)">v1.0.7</span>
+      <span class="title" style="font-size:22px">Einstellungen</span><span style="margin-left:auto;font-size:11px;color:var(--muted)">v1.0.10</span>
     </div>
     <div class="card" style="display:flex;flex-direction:column;gap:10px">
       <div class="title" style="font-size:15px">Konto & Sync (Cloud)</div>

@@ -276,6 +276,9 @@ class NotenViewModel(private val context: Context) : ViewModel() {
 
     /** Reloads from disk and emits a fresh copy: subjects, grades and login status update without an app restart. */
     fun refreshFromStore() {
+        // Skip while a persist is still pending: the in-memory state is newer than the file,
+        // reloading would clobber fresh changes (e.g. an override set right before navigating back).
+        if (pendingSave) return
         viewModelScope.launch {
             val (loaded, session) = withContext(Dispatchers.IO) {
                 GradeStore.loadYear(context, activeYear) to SessionStore.load(context)
@@ -296,6 +299,8 @@ class NotenViewModel(private val context: Context) : ViewModel() {
     /** Switches the active school year: current data is saved for the old year, the new year's data is loaded. */
     fun selectYear(year: Int) {
         if (year == activeYear || year !in GradeStore.YEARS) return
+        saveJob?.cancel()
+        pendingSave = false
         GradeStore.saveYear(context, activeYear, currentData)
         activeYear = year
         GradeStore.setActiveYear(context, year)
@@ -316,14 +321,17 @@ class NotenViewModel(private val context: Context) : ViewModel() {
 
     private var saveJob: Job? = null
     private var widgetJob: Job? = null
+    private var pendingSave = false
 
     /** Persists and refreshes the widget off the main thread, coalescing rapid changes (e.g. slider drags). */
     private fun schedulePersist() {
         saveJob?.cancel()
+        pendingSave = true
         val snapshot = currentData
         saveJob = viewModelScope.launch {
             delay(400)
             withContext(Dispatchers.IO) { GradeStore.saveYear(context, activeYear, snapshot) }
+            pendingSave = false
         }
         widgetJob?.cancel()
         widgetJob = viewModelScope.launch {
@@ -354,6 +362,31 @@ class NotenViewModel(private val context: Context) : ViewModel() {
         saveJob?.cancel()
         widgetJob?.cancel()
         GradeStore.saveYear(context, activeYear, currentData)
+        pendingSave = false
+    }
+
+    // Eigene Sortierung: Reihenfolge der Fach-IDs lokal gespeichert (nicht in der Sync-Datenbank).
+    private val sortPrefs = context.getSharedPreferences("ek_sort", Context.MODE_PRIVATE)
+
+    private fun loadOrder(): List<String> =
+        sortPrefs.getString("subjectOrder", "")?.split(",")?.filter { it.isNotBlank() } ?: emptyList()
+
+    /** Subjects in the user's custom order; new subjects are appended at the end. */
+    fun subjectsInOrder(subjects: List<Subject>): List<Subject> {
+        val ids = loadOrder()
+        val out = ids.mapNotNull { id -> subjects.find { it.id == id } }.toMutableList()
+        out += subjects.filter { s -> s.id !in ids }
+        return out
+    }
+
+    /** Moves a subject to a new position in the custom order (drag & drop). */
+    fun moveSubject(subjectId: String, toIndex: Int) {
+        val ids = subjectsInOrder(currentData.subjects).map { it.id }.toMutableList()
+        val from = ids.indexOf(subjectId)
+        if (from < 0) return
+        ids.removeAt(from)
+        ids.add(toIndex.coerceIn(0, ids.size), subjectId)
+        sortPrefs.edit().putString("subjectOrder", ids.joinToString(",")).apply()
     }
 
     fun addSubject(name: String, teacher: String?) {

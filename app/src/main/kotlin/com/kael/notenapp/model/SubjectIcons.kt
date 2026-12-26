@@ -47,7 +47,7 @@ fun autoIconId(name: String): String {
     if (n.startsWith("ph") || n.contains("phys")) return "atom"
     if (n.startsWith("ch") || n.contains("chem")) return "flask"
     if (n.startsWith("bi") || n.contains("bio")) return "dna"
-    if (n.startsWith("geo") || n.contains("erde")) return "earth"
+    if (n.startsWith("geo") || n.contains("erde") || n.contains("erdkunde") || n.contains("geografie")) return "earth"
     if (n.startsWith("ek")) return "earth"
     if (n.startsWith("ge") || n.contains("gesch")) return "history"
     if (n.startsWith("ku") || n.contains("kunst")) return "palette"

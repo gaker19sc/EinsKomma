@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
@@ -43,7 +42,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.kael.notenapp.grade.GradeCalc
 import com.kael.notenapp.model.GradeType
@@ -237,11 +235,7 @@ fun SubjectDetailScreen(vm: NotenViewModel, subjectId: String, entryHalf: HalfYe
                         if (entryType == GradeType.ORAL) Button(onClick = { entryType = GradeType.ORAL }) { Text("Mündlich") }
                         else OutlinedButton(onClick = { entryType = GradeType.ORAL }) { Text("Mündlich") }
                     }
-                    if (notes6) NotePicker(entryValue) { entryValue = it }
-                    else OutlinedTextField(
-                        value = entryValue?.let { GradeCalc.format(it, Scale.POINTS_15) } ?: "", onValueChange = { entryValue = it.replace(',', '.').toDoubleOrNull() }, label = { Text("Punkte (0..15)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    )
+                    NotePicker(entryValue, subject.scale) { entryValue = it }
                 }
             },
             confirmButton = {
@@ -249,7 +243,7 @@ fun SubjectDetailScreen(vm: NotenViewModel, subjectId: String, entryHalf: HalfYe
                 val full = vm.isCategoryFull(subjectId, entryType, entryHalf!!, data)
                 Button(
                     onClick = { vm.addEntry(subjectId, entryType, value ?: 0.0, entryHalf!!); showAddEntryDialog = false },
-                    enabled = value != null && (notes6 || (value >= 0.0 && value <= 15.0)) && !full
+                    enabled = value != null && !full
                 ) { Text(if (full) "Maximal 2" else "Hinzufügen") }
             },
             dismissButton = { TextButton(onClick = { showAddEntryDialog = false }) { Text("Abbrechen") } }
@@ -262,17 +256,13 @@ fun SubjectDetailScreen(vm: NotenViewModel, subjectId: String, entryHalf: HalfYe
             onDismissRequest = { showOverrideDialog = false },
             title = { Text("Endnote setzen") },
             text = {
-                if (notes6) NotePicker(overrideValue) { overrideValue = it }
-                else OutlinedTextField(
-                    value = overrideValue?.let { GradeCalc.format(it, Scale.POINTS_15) } ?: "", onValueChange = { overrideValue = it.replace(',', '.').toDoubleOrNull() }, label = { Text("Punkte (0..15)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                )
+                NotePicker(overrideValue, subject.scale) { overrideValue = it }
             },
             confirmButton = {
                 val value = overrideValue
                 Button(
                     onClick = { vm.setOverride(subjectId, half, value); showOverrideDialog = false },
-                    enabled = value != null && (notes6 || (value >= 0.0 && value <= 15.0))
+                    enabled = value != null
                 ) { Text("Speichern") }
             },
             dismissButton = { TextButton(onClick = { showOverrideDialog = false }) { Text("Abbrechen") } }
@@ -284,17 +274,13 @@ fun SubjectDetailScreen(vm: NotenViewModel, subjectId: String, entryHalf: HalfYe
             onDismissRequest = { showFinaleDialog = false },
             title = { Text("Endnote setzen") },
             text = {
-                if (notes6) NotePicker(finaleValue) { finaleValue = it }
-                else OutlinedTextField(
-                    value = finaleValue?.let { GradeCalc.format(it, Scale.POINTS_15) } ?: "", onValueChange = { finaleValue = it.replace(',', '.').toDoubleOrNull() }, label = { Text("Punkte (0..15)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                )
+                NotePicker(finaleValue, subject.scale) { finaleValue = it }
             },
             confirmButton = {
                 val value = finaleValue
                 Button(
                     onClick = { vm.setFinaleOverride(subjectId, value); showFinaleDialog = false },
-                    enabled = value != null && (notes6 || (value >= 0.0 && value <= 15.0))
+                    enabled = value != null
                 ) { Text("Speichern") }
             },
             dismissButton = { TextButton(onClick = { showFinaleDialog = false }) { Text("Abbrechen") } }
@@ -328,17 +314,13 @@ fun SubjectDetailScreen(vm: NotenViewModel, subjectId: String, entryHalf: HalfYe
             onDismissRequest = { editEntryId = null },
             title = { Text("Note bearbeiten") },
             text = {
-                if (notes6) NotePicker(editEntryValue) { editEntryValue = it }
-                else OutlinedTextField(
-                    value = editEntryValue?.let { GradeCalc.format(it, Scale.POINTS_15) } ?: "", onValueChange = { editEntryValue = it.replace(',', '.').toDoubleOrNull() }, label = { Text("Punkte (0..15)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                )
+                NotePicker(editEntryValue, subject.scale) { editEntryValue = it }
             },
             confirmButton = {
                 val value = editEntryValue
                 Button(
                     onClick = { vm.updateEntryValue(editEntryId!!, value ?: 0.0); editEntryId = null },
-                    enabled = value != null && (notes6 || (value >= 0.0 && value <= 15.0))
+                    enabled = value != null
                 ) { Text("Speichern") }
             },
             dismissButton = { TextButton(onClick = { editEntryId = null }) { Text("Abbrechen") } }
@@ -367,11 +349,12 @@ private fun nearestStepValue(value: Double): Double {
     return best
 }
 
-/** 3-column grid of the 16 NOTES_6 steps (1+ 1 1-, 2+ 2 2-, …); the lone 6 sits centered under the 5. */
+/** 3-column grid of the note steps for the subject's scale (NOTES_6: 1+ 1 1-, …, 6; POINTS_15: 15 … 0); a lone last step sits centered. */
 @Composable
-private fun NotePicker(selected: Double?, onSelect: (Double) -> Unit) {
+private fun NotePicker(selected: Double?, scale: Scale, onSelect: (Double) -> Unit) {
+    val steps = if (scale == Scale.NOTES_6) GradeCalc.NOTES6_STEPS else GradeCalc.POINTS15_STEPS
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        GradeCalc.NOTES6_STEPS.chunked(3).forEach { rowSteps ->
+        steps.chunked(3).forEach { rowSteps ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (rowSteps.size < 3) Spacer(modifier = Modifier.weight(1f))
                 for ((value, label) in rowSteps) {
