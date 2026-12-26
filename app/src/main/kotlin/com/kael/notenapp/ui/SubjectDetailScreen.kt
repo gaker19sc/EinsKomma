@@ -6,6 +6,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -86,8 +87,10 @@ fun SubjectDetailScreen(vm: NotenViewModel, subjectId: String, entryHalf: HalfYe
                     modifier = Modifier.size(28.dp),
                     colorFilter = ColorFilter.tint(if (dark) Color(0xFFEAEAEA) else Color(0xFF1A1A1A)),
                 )
-                Text(subject.name, style = MaterialTheme.typography.headlineSmall)
-                subject.teacherName?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                Column {
+                    Text(subject.name, style = MaterialTheme.typography.headlineSmall)
+                    subject.teacherName?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                }
                 Spacer(modifier = Modifier.weight(1f))
                 IconButton(onClick = {
                     editName = subject.name; editTeacher = subject.teacherName ?: ""; editIconId = subject.iconId
@@ -114,9 +117,9 @@ fun SubjectDetailScreen(vm: NotenViewModel, subjectId: String, entryHalf: HalfYe
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (subject.finaleOverride == null) {
-                        OutlinedButton(onClick = { finaleValue = null; showFinaleDialog = true }) { Text("Endnote setzen") }
+                        OutlinedButton(onClick = { finaleValue = null; showFinaleDialog = true }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) { Text("Endnote setzen") }
                     } else {
-                        OutlinedButton(onClick = { vm.setFinaleOverride(subjectId, null) }) { Text("Endnote entfernen") }
+                        OutlinedButton(onClick = { vm.setFinaleOverride(subjectId, null) }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) { Text("Endnote entfernen") }
                     }
                 }
             } else {
@@ -212,11 +215,11 @@ fun SubjectDetailScreen(vm: NotenViewModel, subjectId: String, entryHalf: HalfYe
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { entryValue = null; showAddEntryDialog = true }) { Text("Note hinzufügen") }
+                    Button(onClick = { entryValue = null; showAddEntryDialog = true }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) { Text("Note hinzufügen") }
                     if (currentOverride == null) {
-                        OutlinedButton(onClick = { overrideValue = null; showOverrideDialog = true }) { Text("Endnote setzen") }
+                        OutlinedButton(onClick = { overrideValue = null; showOverrideDialog = true }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) { Text("Endnote setzen") }
                     } else {
-                        OutlinedButton(onClick = { vm.setOverride(subjectId, half, null) }) { Text("Endnote entfernen") }
+                        OutlinedButton(onClick = { vm.setOverride(subjectId, half, null) }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) { Text("Endnote entfernen") }
                     }
                 }
             }
