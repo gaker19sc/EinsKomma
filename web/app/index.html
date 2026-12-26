@@ -519,10 +519,11 @@ function mut(fn) { const d = currentData(); fn(d); saveCurrent(d); render(); if 
 function uid() { return crypto.randomUUID ? crypto.randomUUID() : "id-" + Date.now() + "-" + Math.random().toString(36).slice(2); }
 
 /* ---------- App state ---------- */
-const S = { screen: "home", subjectId: null, half: currentData().entryHalf ?? "H1", yearMenu: false, sortMode: "az" };
+const S = { screen: "home", subjectId: null, half: currentData().entryHalf ?? "H1", yearMenu: false, sortMode: "az", homeScroll: 0 };
 
 const $ = (sel) => document.querySelector(sel);
 const app = $("#app");
+window.addEventListener("scroll", () => { if (S.screen === "home") S.homeScroll = window.scrollY; }, { passive: true });
 function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 function toast(msg) { const t = $("#toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(toast._h); toast._h = setTimeout(() => t.style.display = "none", 2500); }
 
@@ -632,6 +633,7 @@ function renderHome() {
   $("#sort-btn").onclick = (e) => { e.stopPropagation(); toggleSortMenu(); };
   bindSubjectCards();
   bindSwipe();
+  window.scrollTo(0, S.homeScroll || 0);
 }
 
 function bindSubjectCards() {

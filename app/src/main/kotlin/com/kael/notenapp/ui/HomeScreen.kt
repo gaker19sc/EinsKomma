@@ -226,6 +226,8 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
                 Column(modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val listState = rememberLazyListState()
                 LaunchedEffect(sortMode) { listState.scrollToItem(0) }
+                LaunchedEffect(Unit) { val saved = vm.homeScrolls[page] ?: 0; if (saved > 0) listState.scrollToItem(saved) }
+                LaunchedEffect(Unit) { snapshotFlow { listState.firstVisibleItemIndex }.collect { vm.homeScrolls[page] = it } }
                 EKCard(modifier = Modifier.fillMaxWidth().clickable { detailsHalf = half; showSchnittDetails = true }, shape = RoundedCornerShape(20.dp)) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(if (pageEnde) "Jahresschnitt" else if (half == HalfYear.H1) "Halbjahr 1" else "Halbjahr 2", style = MaterialTheme.typography.titleMedium)

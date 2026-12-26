@@ -75,6 +75,7 @@ internal fun mergeImported(d: AppData, imported: AppData): MergeResult {
 }
 
 class NotenViewModel(private val context: Context) : ViewModel() {
+    val homeScrolls = hashMapOf<Int, Int>()
     private var activeYear: Int = GradeStore.activeYear(context)
     private var currentData: AppData = GradeStore.loadYear(context, activeYear)
     private val _data = MutableStateFlow(currentData)
