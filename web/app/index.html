@@ -598,7 +598,7 @@ function renderHome() {
           <div class="title" style="font-size:15px">${showEnde ? "Jahresschnitt" : half === "H1" ? "Halbjahr 1" : "Halbjahr 2"}</div>
           <div class="display" style="color:${overall != null ? gradeColor(overall, pageScale) : "var(--on-var)"}">${overall != null ? GradeCalc.formatOverallForScale(overall, pageScale) : "-"}</div>
         </div>
-        <div class="row" id="sort-row" style="gap:6px;align-items:center;position:relative">
+        <div class="row" id="sort-row" style="gap:6px;align-items:center;position:relative;padding-left:6px">
           <button id="sort-btn" style="background:none;border:none;padding:2px 0;font-size:13px;font-weight:600;color:var(--on-surface);display:flex;align-items:center;gap:3px">${SORT_MODES.find(([m]) => m === S.sortMode)[1]} ${ui("chevron", 14)}</button>
         </div>
         ${list.map(s => {
