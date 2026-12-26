@@ -35,6 +35,8 @@
       color-scheme: light;
     }
   }
+  .sync-opt { padding: 10px 12px; border: 1px solid var(--outline); border-radius: 12px; margin: 6px 0; cursor: pointer; background: var(--surface-high); }
+  .sync-opt.sel { outline: 2px solid var(--primary); }
   * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
   body {
     background: var(--bg);
@@ -357,11 +359,38 @@ async function pullRemote() {
     schedulePush();
   }
 }
+function countSubjects(root){ let n=0; for (const y of Object.values((root&&root.years)||{})) n += ((y&&y.subjects)||[]).length; return n; }
+function fmtSync(ms){ if(!ms) return "nie"; return new Date(ms).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}); }
+async function fetchRemote(){ if(!sb||!sbUser) return null; const { data, error } = await sb.from("grade_store").select("data, updated_at").eq("user_id", sbUser.id).maybeSingle(); if(error){ toast("Sync: "+error.message); return null; } return data; }
+function applyRemote(remote){ const ms = Date.parse(remote.updated_at)||0; store = remote.data || store; store.syncMeta = { ...(store.syncMeta||{}), lastPull: Date.now(), localUpdatedAt: ms }; persist(); toast("Cloud-Stand uebernommen"); }
+function conflictDialog(remote, localN, remoteN){
+  const localMs = store.syncMeta?.localUpdatedAt || 0;
+  const cloudMs = Date.parse(remote.updated_at) || 0;
+  let choice = cloudMs >= localMs ? "cloud" : "local";
+  dialog(`<h3>Welche Noten nutzen?</h3>
+    <p class="small muted">Lokal und Cloud sind unterschiedlich. Waehle, was gelten soll - die andere Seite wird ueberschrieben.</p>
+    <div class="sync-opt" id="so-local">Lokal: ${localN} Faecher, Stand ${fmtSync(localMs)}</div>
+    <div class="sync-opt" id="so-cloud">Cloud: ${remoteN} Faecher, Stand ${fmtSync(cloudMs)}</div>
+    <div class="actions"><button class="btn text" onclick="closeDialog()">Abbrechen</button><button class="btn" id="so-ok">Uebernehmen</button></div>`);
+  const paint = () => { $("#so-local").classList.toggle("sel", choice==="local"); $("#so-cloud").classList.toggle("sel", choice==="cloud"); };
+  $("#so-local").onclick = () => { choice="local"; paint(); };
+  $("#so-cloud").onclick = () => { choice="cloud"; paint(); };
+  paint();
+  $("#so-ok").onclick = () => { if(choice==="local"){ schedulePush(); toast("Lokal uebernommen"); } else applyRemote(remote); closeDialog(); render(); };
+}
+async function resolveSync(){
+  const remote = await fetchRemote();
+  const localN = countSubjects(store);
+  const remoteN = remote ? countSubjects(remote.data) : 0;
+  if(remote && remoteN > 0 && localN === 0){ applyRemote(remote); }
+  else if(localN > 0 && !remote){ schedulePush(); toast("Lokal in Cloud gespeichert"); }
+  else if(localN > 0 && remoteN > 0 && JSON.stringify(store) !== JSON.stringify(remote.data)){ conflictDialog(remote, localN, remoteN); }
+}
 async function afterLogin() {
   if (!sb) return;
   const { data: { user } } = await sb.auth.getUser();
   sbUser = user;
-  if (sbUser) await pullRemote();
+  if (sbUser) await resolveSync();
   render();
 }
 function openLogin() {
@@ -392,7 +421,7 @@ function currentData() {
   return migrate(store.years[store.activeYear]);
 }
 function saveCurrent(data) { store.years[store.activeYear] = data; persist(); }
-function mut(fn) { const d = currentData(); fn(d); saveCurrent(d); render(); if (sbUser) schedulePush(); }
+function mut(fn) { const d = currentData(); fn(d); saveCurrent(d); render(); if (sbUser) { store.syncMeta = { ...(store.syncMeta||{}), localUpdatedAt: Date.now() }; schedulePush(); } }
 function uid() { return crypto.randomUUID ? crypto.randomUUID() : "id-" + Date.now() + "-" + Math.random().toString(36).slice(2); }
 
 /* ---------- App state ---------- */
@@ -875,7 +904,7 @@ function render() {
   else renderHome();
 }
 render();
-sbInit().then(async () => { if (!sb) return; const { data: { session } } = await sb.auth.getSession(); if (session) { sbUser = session.user; await pullRemote(); render(); } });
+sbInit().then(async () => { if (!sb) return; const { data: { session } } = await sb.auth.getSession(); if (session) { sbUser = session.user; await resolveSync(); render(); } });
 </script>
 </body>
 </html>
