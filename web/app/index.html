@@ -518,7 +518,7 @@ function parsePoints(str) {
 }
 
 function notesPickerHtml(selected) {
-  return `<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">${GradeCalc.NOTES6_STEPS.map((st, i) => `<button class="${selected != null && Math.abs(selected - st[0]) < 1e-6 ? "btn" : "btn outline"} note-chip" data-step="${i}">${st[1]}</button>`).join("")}</div>`;
+  return `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0">${GradeCalc.NOTES6_STEPS.map((st, i) => `<button class="${selected != null && Math.abs(selected - st[0]) < 1e-6 ? "btn" : "btn outline"} note-chip" data-step="${i}">${st[1]}</button>`).join("")}</div>`;
 }
 
 /* ================= HOME ================= */
