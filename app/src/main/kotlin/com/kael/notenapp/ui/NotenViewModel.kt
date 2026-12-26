@@ -110,14 +110,10 @@ class NotenViewModel(private val context: Context) : ViewModel() {
     fun restoreSession() {
         val stored = SyncStore.load(context) ?: return
         viewModelScope.launch {
-            try {
-                val fresh = withContext(Dispatchers.IO) { SupabaseApi.refresh(stored.refreshToken) }
-                SyncStore.saveSession(context, fresh)
-                _sync.value = _sync.value.copy(email = fresh.email, error = null)
-                startupResolve(fresh)
-            } catch (_: Exception) {
-                // Offline: lokale Daten bleiben gueltig, Sync spaeter.
-            }
+            val fresh = withContext(Dispatchers.IO) { runCatching { SupabaseApi.refresh(stored.refreshToken) }.getOrNull() ?: stored }
+            if (fresh !== stored) SyncStore.saveSession(context, fresh)
+            _sync.value = _sync.value.copy(email = fresh.email, error = null)
+            startupResolve(fresh)
         }
     }
 
