@@ -402,7 +402,7 @@ async function pushRemote() {
   try {
     let r = await fetch(SB_URL + "/rest/v1/grade_store", { method: "POST", headers: Object.assign(sbH(sbTok.access), { Prefer: "resolution=merge-duplicates,return=minimal" }), body: JSON.stringify([{ user_id: sbUser.id, data: store, updated_at: new Date().toISOString() }]) });
     if (r.status === 401) { const t2 = await sbRefreshTok(); if (t2) r = await fetch(SB_URL + "/rest/v1/grade_store", { method: "POST", headers: Object.assign(sbH(t2), { Prefer: "resolution=merge-duplicates,return=minimal" }), body: JSON.stringify([{ user_id: sbUser.id, data: store, updated_at: new Date().toISOString() }]) }); }
-    if (!r.ok) { toast("Sync fehlgeschlagen: HTTP " + r.status); return; }
+    if (!r.ok) { toast("Sync fehlgeschlagen: HTTP " + r.status); if (r.status === 401 || r.status === 400 || r.status === 403) { sbClear(); openLogin("login", null, "Sitzung abgelaufen — bitte neu anmelden."); } return; }
     store.syncMeta = { ...(store.syncMeta || {}), lastPush: Date.now(), lastSeen: Date.now() };
     persist();
   } catch (e) { toast("Sync fehlgeschlagen: " + e.message); }
@@ -413,6 +413,7 @@ async function pullRemote() {
   const remoteTs = remote && remote.updated_at ? new Date(remote.updated_at).getTime() : 0;
   const localSeen = (store.syncMeta && store.syncMeta.lastSeen) || 0;
   const localMs = Math.max(localSeen, (store.syncMeta && store.syncMeta.localUpdatedAt) || 0);
+  if (res.error === "auth") { sbClear(); openLogin("login", null, "Sitzung abgelaufen — bitte neu anmelden."); return; }
   if (res.error) return;
   if (remote && remote.data && remote.data.years && remoteTs > localMs) {
     applyRemote(remote); render();
@@ -422,7 +423,7 @@ async function pullRemote() {
 }
 function countSubjects(root){ let n=0; for (const y of Object.values((root&&root.years)||{})) n += ((y&&y.subjects)||[]).length; return n; }
 function fmtSync(ms){ if(!ms) return "nie"; return new Date(ms).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}); }
-async function fetchRemote(silent){ if(!sbUser||!sbTok) return { remote: null, error: false }; try { await sbEnsureFresh(); let r = await fetch(SB_URL + "/rest/v1/grade_store?select=data,updated_at&user_id=eq." + sbUser.id, { headers: sbH(sbTok.access) }); if(r.status === 401){ const t2 = await sbRefreshTok(); if(t2) r = await fetch(SB_URL + "/rest/v1/grade_store?select=data,updated_at&user_id=eq." + sbUser.id, { headers: sbH(t2) }); } if(!r.ok){ if(!silent) toast("Sync fehlgeschlagen: HTTP " + r.status); return { remote: null, error: true }; } const j = await r.json(); return { remote: Array.isArray(j) ? j[0] : null, error: false }; } catch(e){ if(!silent) toast("Sync fehlgeschlagen: " + e.message); return { remote: null, error: true }; } }
+async function fetchRemote(silent){ if(!sbUser||!sbTok) return { remote: null, error: false }; try { await sbEnsureFresh(); let r = await fetch(SB_URL + "/rest/v1/grade_store?select=data,updated_at&user_id=eq." + sbUser.id, { headers: sbH(sbTok.access) }); if(r.status === 401){ const t2 = await sbRefreshTok(); if(t2) r = await fetch(SB_URL + "/rest/v1/grade_store?select=data,updated_at&user_id=eq." + sbUser.id, { headers: sbH(t2) }); } if(!r.ok){ if(!silent) toast("Sync fehlgeschlagen: HTTP " + r.status); return { remote: null, error: (r.status === 401 || r.status === 400 || r.status === 403) ? "auth" : "net" }; } const j = await r.json(); return { remote: Array.isArray(j) ? j[0] : null, error: false }; } catch(e){ if(!silent) toast("Sync fehlgeschlagen: " + e.message); return { remote: null, error: "net" }; } }
 function normRoot(root){ return JSON.stringify({ activeYear: root.activeYear, years: root.years }); }
 function applyRemote(remote){ const ms = Date.parse(remote.updated_at)||0; const data = remote.data || {}; const keepYear = store.activeYear; const years = data.years || {}; if (!years[keepYear]) years[keepYear] = defaultAppData(); if (years[keepYear]) years[keepYear].entryHalf = S.half || years[keepYear].entryHalf || "H1"; store = { activeYear: keepYear, years: years, syncMeta: { lastPull: Date.now(), lastSeen: ms, localUpdatedAt: ms } }; persist(); }
 let pendingConflict = null;
@@ -445,6 +446,7 @@ function conflictDialog(remote, localN, remoteN){
 }
 async function resolveSync(){
   const res = await fetchRemote();
+  if (res.error === "auth") { sbClear(); openLogin("login", null, "Sitzung abgelaufen — bitte neu anmelden."); return; }
   if (res.error) return; // voruebergehender Fehler: nichts ueberschreiben, Polling versucht es erneut
   const remote = res.remote;
   const localN = countSubjects(store);
@@ -977,7 +979,7 @@ function renderSettings() {
     </div>
     <div class="card" style="display:flex;flex-direction:column;gap:10px">
       <div class="title" style="font-size:15px">Konto & Sync (Cloud)</div>
-      ${sbUser ? `<div class="small">${esc(sbUser.email)}</div><div class="small muted">Noten werden online gespeichert und zwischen Web und Android synchronisiert.</div><button class="btn outline" id="acc-out">Logout</button>` : `<div class="small muted">Noten bleiben nur lokal im Browser.</div><button class="btn" id="acc-in">Anmelden / Registrieren</button>`}
+      ${sbUser ? `<div class="small">${esc(sbUser.email)}</div><div class="small muted">Zuletzt geladen: ${fmtSync(store.syncMeta?.lastPull)} · zuletzt gepusht: ${fmtSync(store.syncMeta?.lastPush)}</div><div class="small muted">Noten werden online gespeichert und zwischen Web und Android synchronisiert.</div><button class="btn outline" id="acc-out">Logout</button>` : `<div class="small muted">Noten bleiben nur lokal im Browser.</div><button class="btn" id="acc-in">Anmelden / Registrieren</button>`}
     </div>
     <div class="card" style="display:flex;flex-direction:column;gap:10px">
       <div class="title" style="font-size:15px">Daten</div>
@@ -1076,6 +1078,7 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 setInterval(async () => {
   if (!sbUser || !sbTok || dialogStack.length) return;
   const res = await fetchRemote(true);
+  if (res.error === "auth") { sbClear(); openLogin("login", null, "Sitzung abgelaufen — bitte neu anmelden."); return; }
   if (res.error) return;
   const remote = res.remote;
   const ts = remote && remote.updated_at ? new Date(remote.updated_at).getTime() : 0;
