@@ -420,25 +420,49 @@ async function afterLogin() {
   if (sbUser) await resolveSync();
   render();
 }
-function openLogin() {
-  dialog(`<h3>Konto</h3>
-    <p class="small muted">Noten werden dann online gespeichert und zwischen Web und Android synchronisiert. Ohne Konto bleibt alles nur lokal im Browser.</p>
-    <label class="field-label">E-Mail</label><input class="field" id="li-mail" type="email" autocomplete="email">
-    <label class="field-label">Passwort</label><input class="field" id="li-pass" type="password" autocomplete="current-password">
-    <div class="small" id="li-err" style="color:var(--error)"></div>
-    <div class="actions"><button class="btn text" onclick="closeDialog()">Abbrechen</button><button class="btn outline" id="li-up">Registrieren</button><button class="btn" id="li-in">Login</button></div>`);
-  const err = (m) => { $("#li-err").textContent = m; };
-  const doAuth = async (mode) => {
-    const email = $("#li-mail").value.trim(), password = $("#li-pass").value;
-    if (!email || !password) return err("E-Mail und Passwort eingeben");
-    const r = mode === "up" ? await sbSignUp(email, password) : await sbSignIn(email, password);
-    if (r.error) return err(r.error);
-    if (mode === "up" && !sbTok) { err("Registrierung ok — bitte E-Mail bestätigen"); return; }
-    closeDialog(); toast(mode === "up" ? "Konto erstellt" : "Angemeldet");
-    await afterLogin();
-  };
-  $("#li-in").onclick = () => doAuth("in");
-  $("#li-up").onclick = () => doAuth("up");
+const EMAIL_OK = (m) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m);
+function openLogin(mode, mail) {
+  closeDialog();
+  if (mode === "up") {
+    dialog(`<h3>Registrieren</h3>
+      <p class="small muted">Konto erstellen. Passwort bitte zur Sicherheit zweimal eingeben.</p>
+      <label class="field-label">E-Mail</label><input class="field" id="li-mail" type="email" autocomplete="email">
+      <label class="field-label">Passwort</label><input class="field" id="li-pass" type="password" autocomplete="new-password">
+      <label class="field-label">Passwort wiederholen</label><input class="field" id="li-pass2" type="password" autocomplete="new-password">
+      <div class="small" id="li-err" style="color:var(--error)"></div>
+      <div class="actions"><button class="btn text" onclick="openLogin('in', $('#li-mail').value)">Zu Login</button><button class="btn text" onclick="closeDialog()">Abbrechen</button><button class="btn" id="li-up">Registrieren</button></div>`);
+    const err2 = (m) => { $("#li-err").textContent = m; };
+    $("#li-mail").value = mail || "";
+    $("#li-up").onclick = async () => {
+      const email = $("#li-mail").value.trim(), password = $("#li-pass").value, p2 = $("#li-pass2").value;
+      if (!EMAIL_OK(email)) return err2("Bitte eine gültige E-Mail-Adresse eingeben");
+      if (password.length < 6) return err2("Passwort bitte mindestens 6 Zeichen");
+      if (password !== p2) return err2("Die Passwörter sind nicht gleich");
+      const r = await sbSignUp(email, password);
+      if (r.error) return err2(r.error);
+      if (!sbTok) { err2("Registrierung ok — bitte E-Mail bestätigen"); return; }
+      closeDialog(); toast("Konto erstellt");
+      await afterLogin();
+    };
+  } else {
+    dialog(`<h3>Anmelden</h3>
+      <p class="small muted">Noten werden dann online gespeichert und zwischen Web und Android synchronisiert. Ohne Konto bleibt alles nur lokal im Browser.</p>
+      <label class="field-label">E-Mail</label><input class="field" id="li-mail" type="email" autocomplete="email">
+      <label class="field-label">Passwort</label><input class="field" id="li-pass" type="password" autocomplete="current-password">
+      <div class="small" id="li-err" style="color:var(--error)"></div>
+      <div class="actions"><button class="btn text" onclick="openLogin('up', $('#li-mail').value)">Registrieren</button><button class="btn text" onclick="closeDialog()">Abbrechen</button><button class="btn" id="li-in">Login</button></div>`);
+    const err3 = (m) => { $("#li-err").textContent = m; };
+    $("#li-mail").value = mail || "";
+    $("#li-in").onclick = async () => {
+      const email = $("#li-mail").value.trim(), password = $("#li-pass").value;
+      if (!EMAIL_OK(email)) return err3("Bitte eine gültige E-Mail-Adresse eingeben");
+      if (!password) return err3("Passwort eingeben");
+      const r = await sbSignIn(email, password);
+      if (r.error) return err3(r.error);
+      closeDialog(); toast("Angemeldet");
+      await afterLogin();
+    };
+  }
 }
 
 let store = loadStore();

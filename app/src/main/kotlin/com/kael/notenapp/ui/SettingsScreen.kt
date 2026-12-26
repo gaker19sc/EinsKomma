@@ -75,8 +75,10 @@ fun SettingsScreen(vm: NotenViewModel, onBack: () -> Unit, onOpenLogin: () -> Un
     }
 
     var showSyncDialog by remember { mutableStateOf(false) }
+    var syncMode by remember { mutableStateOf("in") }
     var syncMail by remember { mutableStateOf("") }
     var syncPass by remember { mutableStateOf("") }
+    var syncPass2 by remember { mutableStateOf("") }
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -133,7 +135,7 @@ fun SettingsScreen(vm: NotenViewModel, onBack: () -> Unit, onOpenLogin: () -> Un
                 Text("Konto & Sync (Cloud)", style = MaterialTheme.typography.titleMedium)
                 if (syncState.email == null) {
                     Text("Nicht angemeldet. Noten bleiben nur lokal auf dem Gerät.")
-                    Button(onClick = { showSyncDialog = true }, modifier = Modifier.fillMaxWidth()) { Text("Anmelden") }
+                    Button(onClick = { syncMode = "in"; showSyncDialog = true }, modifier = Modifier.fillMaxWidth()) { Text("Anmelden") }
                 } else {
                     Text(syncState.email!!)
                     val lp = SyncStore.lastPush(context)
@@ -146,28 +148,47 @@ fun SettingsScreen(vm: NotenViewModel, onBack: () -> Unit, onOpenLogin: () -> Un
         }
 
         if (showSyncDialog) {
+            val emailOk = android.util.Patterns.EMAIL_ADDRESS.matcher(syncMail.trim()).matches()
+            val passOk = syncPass.length >= 6
+            val upOk = emailOk && passOk && syncPass == syncPass2
             AlertDialog(
                 onDismissRequest = { showSyncDialog = false },
-                title = { Text("Konto") },
+                title = { Text(if (syncMode == "in") "Anmelden" else "Registrieren") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Noten werden dann online gespeichert und zwischen Web und Android synchronisiert. Ohne Konto bleibt alles nur lokal.", style = MaterialTheme.typography.bodySmall)
-                        OutlinedTextField(value = syncMail, onValueChange = { syncMail = it }, label = { Text("E-Mail") }, singleLine = true)
-                        OutlinedTextField(value = syncPass, onValueChange = { syncPass = it }, label = { Text("Passwort") }, singleLine = true)
+                        Text(
+                            if (syncMode == "in") "Noten werden dann online gespeichert und zwischen Web und Android synchronisiert. Ohne Konto bleibt alles nur lokal."
+                            else "Konto erstellen. Passwort bitte zur Sicherheit zweimal eingeben.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        OutlinedTextField(value = syncMail, onValueChange = { syncMail = it }, label = { Text("E-Mail") }, singleLine = true, isError = syncMail.isNotEmpty() && !emailOk)
+                        OutlinedTextField(value = syncPass, onValueChange = { syncPass = it }, label = { Text("Passwort") }, singleLine = true, isError = syncPass.isNotEmpty() && !passOk)
+                        if (syncMode == "up") {
+                            OutlinedTextField(value = syncPass2, onValueChange = { syncPass2 = it }, label = { Text("Passwort wiederholen") }, singleLine = true, isError = syncPass2.isNotEmpty() && syncPass != syncPass2)
+                        }
+                        if (syncMail.isNotEmpty() && !emailOk) Text("Bitte eine gültige E-Mail-Adresse eingeben", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        if (syncPass.isNotEmpty() && !passOk) Text("Passwort bitte mindestens 6 Zeichen", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        if (syncMode == "up" && syncPass2.isNotEmpty() && syncPass != syncPass2) Text("Die Passwörter sind nicht gleich", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     }
                 },
                 confirmButton = {
                     Button(onClick = {
-                        showSyncDialog = false
-                        vm.loginSync(syncMail, syncPass)
-                    }, enabled = !syncState.busy) { Text("Login") }
+                        if (syncMode == "in") {
+                            if (!emailOk || !passOk) return@Button
+                            showSyncDialog = false
+                            vm.loginSync(syncMail.trim(), syncPass)
+                        } else {
+                            if (!upOk) return@Button
+                            showSyncDialog = false
+                            vm.signupSync(syncMail.trim(), syncPass)
+                        }
+                    }, enabled = !syncState.busy) { Text(if (syncMode == "in") "Login" else "Registrieren") }
                 },
                 dismissButton = {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = {
-                            showSyncDialog = false
-                            vm.signupSync(syncMail, syncPass)
-                        }, enabled = !syncState.busy) { Text("Registrieren") }
+                        TextButton(onClick = { syncMode = if (syncMode == "in") "up" else "in" }) {
+                            Text(if (syncMode == "in") "Registrieren" else "Zu Login")
+                        }
                         TextButton(onClick = { showSyncDialog = false }) { Text("Abbrechen") }
                     }
                 },

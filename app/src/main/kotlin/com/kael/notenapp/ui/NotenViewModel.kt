@@ -96,6 +96,16 @@ class NotenViewModel(private val context: Context) : ViewModel() {
 
     fun clearSyncMessage() { _sync.value = _sync.value.copy(message = null) }
 
+    /** Stored session, refreshed if the access token expired (offline: stored session returned as-is). */
+    private suspend fun freshSession(): SupaSession? {
+        val stored = SyncStore.load(context) ?: return null
+        return withContext(Dispatchers.IO) {
+            val fresh = runCatching { SupabaseApi.ensureValid(stored) }.getOrDefault(stored)
+            if (fresh !== stored) SyncStore.saveSession(context, fresh)
+            fresh
+        }
+    }
+
     /** Restores the stored session (token refresh) and resolves sync state on app start. */
     fun restoreSession() {
         val stored = SyncStore.load(context) ?: return
@@ -127,8 +137,8 @@ class NotenViewModel(private val context: Context) : ViewModel() {
                     }
                 }
                 _sync.value = _sync.value.copy(busy = false)
-            } catch (_: Exception) {
-                _sync.value = _sync.value.copy(busy = false)
+            } catch (e: Exception) {
+                _sync.value = _sync.value.copy(busy = false, message = "Sync fehlgeschlagen: " + (e.message ?: "unbekannt"))
             }
         }
     }
@@ -197,7 +207,8 @@ class NotenViewModel(private val context: Context) : ViewModel() {
                     localN > 0 && remote == null -> { pushRemote(session); _sync.value = _sync.value.copy(message = "Lokal in der Cloud gespeichert") }
                     localN > 0 && remoteN > 0 && localJson != remoteJson -> _sync.value = _sync.value.copy(conflict = SyncConflict(remoteJson = remote!!.dataJson, localN = localN, remoteN = remoteN, cloudMs = remote.updatedMs, localMs = SyncStore.localUpdatedAt(context)))
                 }
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                _sync.value = _sync.value.copy(message = "Sync fehlgeschlagen: " + (e.message ?: "unbekannt"))
             }
         }
     }
@@ -215,7 +226,11 @@ class NotenViewModel(private val context: Context) : ViewModel() {
             val session = SyncStore.load(context)
             if (session != null) {
                 viewModelScope.launch {
-                    val r = withContext(Dispatchers.IO) { runCatching { SyncManager.push(context, session) } }
+                    val r = withContext(Dispatchers.IO) {
+                        val s = runCatching { SupabaseApi.ensureValid(session) }.getOrDefault(session)
+                        if (s !== session) SyncStore.saveSession(context, s)
+                        runCatching { SyncManager.push(context, s) }
+                    }
                     _sync.value = _sync.value.copy(message = if (r.isFailure) "Sync fehlgeschlagen: " + (r.exceptionOrNull()?.message ?: "unbekannt") else "Lokalen Stand übernommen")
                 }
             }
@@ -223,13 +238,15 @@ class NotenViewModel(private val context: Context) : ViewModel() {
     }
 
     fun syncNow() {
-        val session = SyncStore.load(context) ?: return
         viewModelScope.launch {
             _sync.value = _sync.value.copy(busy = true)
+            val session = freshSession()
+            if (session == null) {
+                _sync.value = _sync.value.copy(busy = false, error = "Sync fehlgeschlagen")
+                return@launch
+            }
             try {
-                val fresh = withContext(Dispatchers.IO) { SupabaseApi.refresh(session.refreshToken) }
-                SyncStore.saveSession(context, fresh)
-                startupResolve(fresh)
+                startupResolve(session)
             } catch (_: Exception) {
                 _sync.value = _sync.value.copy(busy = false, error = "Sync fehlgeschlagen")
             }
@@ -303,7 +320,9 @@ class NotenViewModel(private val context: Context) : ViewModel() {
                 withContext(Dispatchers.IO) {
                     val session = SyncStore.load(context)
                     if (session != null) {
-                        val r = runCatching { SyncManager.push(context, session) }
+                        val s = runCatching { SupabaseApi.ensureValid(session) }.getOrDefault(session)
+                        if (s !== session) SyncStore.saveSession(context, s)
+                        val r = runCatching { SyncManager.push(context, s) }
                         if (r.isFailure) _sync.value = _sync.value.copy(message = "Sync fehlgeschlagen: " + (r.exceptionOrNull()?.message ?: "unbekannt"))
                     }
                 }

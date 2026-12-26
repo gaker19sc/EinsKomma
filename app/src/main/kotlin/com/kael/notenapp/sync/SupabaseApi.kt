@@ -66,6 +66,16 @@ object SupabaseApi {
         return sessionFrom(post("$BASE/auth/v1/token?grant_type=refresh_token", gson.toJson(body)))
     }
 
+    /** Checks the access token; refreshes once if expired. Throws SupaException if refresh fails. */
+    fun ensureValid(s: SupaSession): SupaSession {
+        val b = Request.Builder().url("$BASE/auth/v1/user").addHeader("apikey", KEY)
+            .addHeader("Authorization", "Bearer " + s.accessToken)
+        val resp = http.newCall(b.build()).execute()
+        resp.close()
+        if (resp.isSuccessful) return s
+        return refresh(s.refreshToken)
+    }
+
     fun read(userId: String, accessToken: String): RemoteDoc? {
         val b = Request.Builder().url("$BASE/rest/v1/grade_store?select=data,updated_at&user_id=eq.$userId")
             .addHeader("apikey", KEY).addHeader("Authorization", "Bearer $accessToken")
