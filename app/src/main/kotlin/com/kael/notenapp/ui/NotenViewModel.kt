@@ -90,8 +90,31 @@ class NotenViewModel(private val context: Context) : ViewModel() {
     val sync: StateFlow<SyncUiState> = _sync.asStateFlow()
     private var pushJob: Job? = null
 
+    private var autoSyncJob: Job? = null
+
     init {
         SyncStore.load(context)?.let { _sync.value = _sync.value.copy(email = it.email) }
+        // Stiller Auto-Sync: der neuere Stand (nach Zeitstempel) gewinnt, kein Konflikt-Dialog.
+        autoSyncJob?.cancel()
+        autoSyncJob = viewModelScope.launch {
+            while (true) {
+                delay(10_000)
+                autoSyncOnce()
+            }
+        }
+    }
+
+    private suspend fun autoSyncOnce() {
+        val session = SyncStore.load(context) ?: return
+        val fresh = withContext(Dispatchers.IO) { runCatching { SupabaseApi.ensureValid(session) }.getOrNull() ?: session }
+        if (fresh !== session) SyncStore.saveSession(context, fresh)
+        val remote = withContext(Dispatchers.IO) { runCatching { SupabaseApi.read(fresh.userId, fresh.accessToken) }.getOrNull() }
+        val localMs = SyncStore.localUpdatedAt(context)
+        val remoteMs = remote?.updatedMs ?: 0
+        when {
+            remote != null && remoteMs > localMs -> applyRemote(remote)
+            localMs > 0 && (remote == null || localMs > remoteMs) -> pushRemote(fresh)
+        }
     }
 
     fun clearSyncMessage() { _sync.value = _sync.value.copy(message = null) }

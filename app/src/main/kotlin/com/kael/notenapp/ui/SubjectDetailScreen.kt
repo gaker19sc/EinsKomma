@@ -109,7 +109,7 @@ fun SubjectDetailScreen(vm: NotenViewModel, subjectId: String, entryHalf: HalfYe
                             val finalColor = final?.let { gradeColor(it, dark, subject.scale) } ?: Color.Unspecified
                             Text(final?.let { GradeCalc.formatNote(it, subject.scale) } ?: "-", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = finalColor)
                             if (notes6 || subject.finaleOverride != null) {
-                                computed?.let { Text(" (${GradeCalc.format(it, subject.scale)})", style = MaterialTheme.typography.bodySmall) }
+                                computed?.let { Text(" (${if (notes6) GradeCalc.formatNoteDecimal(it) else GradeCalc.format(it, subject.scale)})", style = MaterialTheme.typography.bodySmall) }
                             }
                         }
                     }
@@ -133,7 +133,7 @@ fun SubjectDetailScreen(vm: NotenViewModel, subjectId: String, entryHalf: HalfYe
                             Text(final?.let { GradeCalc.formatNote(it, subject.scale) } ?: "-", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = finalColor)
                             if (notes6 || currentOverride != null) {
                                 GradeCalc.computedHalf(subject, entries, half)?.let {
-                                    Text(" (${GradeCalc.format(it, subject.scale)})", style = MaterialTheme.typography.bodySmall)
+                                    Text(" (${if (notes6) GradeCalc.formatNoteDecimal(it) else GradeCalc.format(it, subject.scale)})", style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
@@ -367,18 +367,20 @@ private fun nearestStepValue(value: Double): Double {
     return best
 }
 
-/** 4-column grid of the 16 NOTES_6 steps (1+ … 5-, 6); selected step highlighted. */
+/** 3-column grid of the 16 NOTES_6 steps (1+ 1 1-, 2+ 2 2-, …); the lone 6 sits centered under the 5. */
 @Composable
 private fun NotePicker(selected: Double?, onSelect: (Double) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        GradeCalc.NOTES6_STEPS.chunked(4).forEach { rowSteps ->
+        GradeCalc.NOTES6_STEPS.chunked(3).forEach { rowSteps ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (rowSteps.size < 3) Spacer(modifier = Modifier.weight(1f))
                 for ((value, label) in rowSteps) {
                     val isSel = selected != null && Math.abs(selected - value) < 1e-6
                     val mod = Modifier.weight(1f)
                     if (isSel) Button(onClick = { onSelect(value) }, modifier = mod) { Text(label) }
                     else OutlinedButton(onClick = { onSelect(value) }, modifier = mod) { Text(label) }
                 }
+                if (rowSteps.size < 3) Spacer(modifier = Modifier.weight(1f))
             }
         }
     }
