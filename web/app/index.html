@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>EinsKomma</title>
+<link rel="icon" type="image/png" href="../favicon.png">
+<style>
+  :root {
+    --bg: #1c1b1f;
+    --surface: #232128;
+    --surface-high: #2e2b33;
+    --on-surface: #e6e1e6;
+    --on-var: #cac4d0;
+    --primary: #d0bcff;
+    --on-primary: #381e72;
+    --primary-container: #4f378b;
+    --outline: #4a4458;
+    --error: #f2b8b5;
+    --radius-card: 20px;
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #fffbfe;
+      --surface: #f3edf7;
+      --surface-high: #e7e0ec;
+      --on-surface: #1d1b20;
+      --on-var: #49454f;
+      --primary: #6750a4;
+      --on-primary: #ffffff;
+      --primary-container: #eaddff;
+      --outline: #79747e;
+      --error: #b3261e;
+      color-scheme: light;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    background: var(--bg);
+    color: var(--on-surface);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.45;
+  }
+  #app { max-width: 640px; margin: 0 auto; padding: 12px 12px 28px; min-height: 100dvh; display: flex; flex-direction: column; gap: 10px; }
+  .card { background: var(--surface); border-radius: var(--radius-card); padding: 16px; }
+  .muted { color: var(--on-var); }
+  .small { font-size: 13px; }
+  button { font: inherit; cursor: pointer; }
+  .icon-btn { background: none; border: none; color: var(--on-surface); padding: 8px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; }
+  .icon-btn:hover { background: var(--surface-high); }
+  .btn { border: none; border-radius: 999px; padding: 11px 22px; font-weight: 600; font-size: 14px; background: var(--primary); color: var(--on-primary); }
+  .btn:hover { filter: brightness(1.08); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn.outline { background: transparent; color: var(--primary); border: 1px solid var(--outline); }
+  .btn.outline:hover { border-color: var(--primary); }
+  .btn.text { background: none; color: var(--primary); padding: 10px 14px; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .grow { flex: 1; min-width: 0; }
+  .title { font-weight: 700; font-size: 17px; }
+  .display { font-size: 40px; font-weight: 800; letter-spacing: -1px; }
+
+  /* Header */
+  .header { display: flex; align-items: center; gap: 2px; padding: 4px 6px; position: relative; }
+  .header .brand { font-size: 20px; font-weight: 800; letter-spacing: .2px; }
+  .menu { position: absolute; top: 44px; left: 90px; background: var(--surface-high); border-radius: 12px; padding: 6px; z-index: 30; min-width: 160px; box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+  .menu button { display: flex; justify-content: flex-start; text-align: left; width: 100%; align-items: center; gap: 8px; background: none; border: none; color: var(--on-surface); padding: 10px 12px; border-radius: 8px; font-size: 14px; }
+  .menu button:hover { background: var(--surface); }
+
+  /* Pager */
+  .pager { flex: 1; display: flex; flex-direction: column; gap: 10px; touch-action: pan-y; }
+  .slide { animation: slidein .25s ease; }
+  @keyframes slidein { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+  .subject-card { display: flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; -webkit-user-select: none; }
+  .subject-card .icon { width: 32px; height: 32px; flex: none; color: var(--on-surface); }
+  .subject-card .names { flex: 1; min-width: 0; }
+  .subject-card .val { text-align: right; font-weight: 700; font-size: 17px; }
+  .subject-card .val .calc { display: block; font-size: 12px; font-weight: 400; color: var(--on-var); }
+
+  /* Segmented + FAB */
+  .bottombar { position: sticky; bottom: 0; margin-top: auto; z-index: 20; background: var(--bg); display: flex; align-items: center; gap: 10px; padding: 8px 6px calc(8px + env(safe-area-inset-bottom)); }
+  
+  .segmented { flex: 1; display: flex; border: 1px solid var(--outline); border-radius: 999px; overflow: hidden; }
+  .segmented button { flex: 1; background: transparent; border: none; color: var(--on-surface); padding: 10px 0; font-weight: 600; font-size: 14px; }
+  .segmented button + button { border-left: 1px solid var(--outline); }
+  .segmented button.sel { background: var(--primary-container); color: var(--on-surface); }
+  .fab { width: 52px; height: 52px; border-radius: 16px; background: var(--primary-container); color: var(--on-surface); border: none; display: flex; align-items: center; justify-content: center; flex: none; }
+  .fab:hover { filter: brightness(1.15); }
+
+  /* Sliders */
+  input[type=range] { flex: 2; accent-color: var(--primary); }
+  .slider-row { display: flex; align-items: center; gap: 10px; }
+  .slider-row .lbl { flex: 1; font-size: 14px; }
+
+  /* Text fields */
+  .field { display: block; width: 100%; background: transparent; border: 1px solid var(--outline); border-radius: 12px; color: var(--on-surface); padding: 12px 14px; font-size: 15px; }
+  .field:focus { outline: 2px solid var(--primary); border-color: transparent; }
+  .field-label { font-size: 12px; color: var(--on-var); margin: 0 0 4px 6px; display: block; }
+
+  /* Dialogs */
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+  .dialog { background: var(--surface-high); border-radius: 24px; padding: 22px; width: 100%; max-width: 420px; max-height: 85dvh; overflow: auto; display: flex; flex-direction: column; gap: 12px; }
+  .dialog h3 { font-size: 18px; }
+  .dialog .actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 4px; }
+  .entry-row { display: flex; align-items: center; gap: 4px; }
+  .entry-row .val { flex: 1; font-size: 16px; }
+
+  /* Icon picker */
+  .icon-row { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0; }
+  .icon-chip { flex: none; width: 52px; height: 52px; padding: 0; box-sizing: border-box; border-radius: 12px; background: var(--surface); border: 2px solid transparent; color: var(--on-surface); display: flex; align-items: center; justify-content: center; }
+  .icon-chip.sel { background: var(--primary-container); border-color: var(--primary); }
+  .icon-chip > span { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; line-height: 1; }
+  .icon-chip .auto { font-size: 9px; margin-top: 1px; }
+
+  /* Toast */
+  #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--surface-high); color: var(--on-surface); border-radius: 12px; padding: 12px 18px; font-size: 14px; z-index: 80; box-shadow: 0 6px 20px rgba(0,0,0,.4); display: none; }
+
+  /* Print (PDF-Export) */
+  #print-area { display: none; }
+  @media print {
+    #app, #toast, .overlay { display: none !important; }
+    #print-area { display: block !important; color: #000; }
+    #print-area table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    #print-area th, #print-area td { border: 1px solid #999; padding: 5px 8px; text-align: left; }
+    #print-area h1 { font-size: 18px; margin-bottom: 4px; }
+    #print-area p { font-size: 11px; color: #555; margin-bottom: 12px; }
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast"></div>
+<div id="print-area"></div>
+<input type="file" id="import-file" accept=".json,application/json" style="display:none">
+
+<script>
+"use strict";
+
+/* ---------- Icons (Solar-Line-style stroke icons) ---------- */
+const ICON_PATHS = {
+  calc: '<path d="M 6 2 L 18 2 C 20 2 20 2 20 4 L 20 20 C 20 22 20 22 18 22 L 6 22 C 4 22 4 22 4 20 L 4 4 C 4 2 4 2 6 2 Z" stroke-width="2"/><path d="M 8 6 L 16 6" stroke-width="2"/><path d="M 16 14 L 16 18" stroke-width="2"/><path d="M 16 10 L 16.01 10" stroke-width="2"/><path d="M 12 10 L 12.01 10" stroke-width="2"/><path d="M 8 10 L 8.01 10" stroke-width="2"/><path d="M 12 14 L 12.01 14" stroke-width="2"/><path d="M 8 14 L 8.01 14" stroke-width="2"/><path d="M 12 18 L 12.01 18" stroke-width="2"/><path d="M 8 18 L 8.01 18" stroke-width="2"/>',
+  book: '<path d="M 12 5 L 12 21" stroke-width="2"/><path d="M 20.001 19 C 21.105 18.999 22 18.104 22 17 L 22 5 C 22 3.896 21.105 3.001 20.001 3 L 16 3.002 C 14.427 3.002 12.945 3.742 12 5 C 11.056 3.741 9.574 3 8 3 L 4 3 C 2.895 3 2 3.895 2 5 L 2 17 C 2 18.104 2.895 18.999 3.999 19 L 8 19 C 9.574 19 11.056 19.741 12 21 C 12.944 19.741 14.426 19 16 19 Z" stroke-width="2"/>',
+  pen: '<path d="M 21.174 6.812 C 22.275 5.711 22.275 3.926 21.174 2.826 C 20.074 1.725 18.289 1.724 17.188 2.825 L 3.842 16.174 C 3.61 16.406 3.438 16.691 3.342 17.004 L 2.021 21.356 C 1.968 21.532 2.017 21.723 2.147 21.853 C 2.277 21.983 2.468 22.031 2.644 21.978 L 6.997 20.658 C 7.31 20.563 7.595 20.392 7.827 20.161 Z" stroke-width="2"/>',
+  letter: '<path d="M 22 17 C 22 18.105 21.105 19 20 19 L 6.828 19 C 6.298 19 5.789 19.211 5.414 19.586 L 3.212 21.788 C 3.009 21.991 2.704 22.052 2.438 21.942 C 2.173 21.832 2 21.573 2 21.286 L 2 5 C 2 3.895 2.895 3 4 3 L 20 3 C 21.105 3 22 3.895 22 5 Z" stroke-width="2"/>',
+  earth: '<path d="M 22 12 C 22 17.523 17.523 22 12 22 C 6.477 22 2 17.523 2 12 C 2 6.477 6.477 2 12 2 C 17.523 2 22 6.477 22 12 Z" stroke-width="2"/><path d="M 12 2 C 6.667 7.6 6.667 16.4 12 22 C 17.333 16.4 17.333 7.6 12 2" stroke-width="2"/><path d="M 2 12 L 22 12" stroke-width="2"/>',
+  atom: '<path d="M 13 12 C 13 12.552 12.552 13 12 13 C 11.448 13 11 12.552 11 12 C 11 11.448 11.448 11 12 11 C 12.552 11 13 11.448 13 12 Z" stroke-width="2"/><path d="M 20.2 20.2 C 22.24 18.17 20.22 12.84 15.7 8.3 C 11.16 3.78 5.83 1.76 3.8 3.8 C 1.76 5.83 3.78 11.16 8.3 15.7 C 12.84 20.22 18.17 22.24 20.2 20.2" stroke-width="2"/><path d="M 15.7 15.7 C 20.22 11.16 22.24 5.83 20.2 3.8 C 18.17 1.76 12.84 3.78 8.3 8.3 C 3.78 12.84 1.76 18.17 3.8 20.2 C 5.83 22.24 11.16 20.22 15.7 15.7" stroke-width="2"/>',
+  flask: '<path d="M 14 2 L 14 8 C 14 8.335 14.084 8.666 14.245 8.96 L 19.755 19.04 C 20.094 19.66 20.081 20.412 19.721 21.02 C 19.361 21.628 18.706 22 18 22 L 6 22 C 5.294 22 4.639 21.628 4.279 21.02 C 3.919 20.412 3.906 19.66 4.245 19.04 L 9.755 8.96 C 9.916 8.666 10 8.335 10 8 L 10 2" stroke-width="2"/><path d="M 6.453 15 L 17.547 15" stroke-width="2"/><path d="M 8.5 2 L 15.5 2" stroke-width="2"/>',
+  dna: '<path d="M 11 20 C 16.523 20 21 15.523 21 10 C 21.001 7.536 20.651 5.084 19.96 2.719 C 19.854 2.357 19.553 2.086 19.182 2.017 C 18.812 1.948 18.434 2.094 18.205 2.394 C 15.833 5.5 13 5.5 9.8 6.1 C 6.211 6.713 3.692 9.975 4.005 13.602 C 4.318 17.229 7.359 20.011 11 20" stroke-width="2"/><path d="M 2 21 C 1.999 19.047 3.136 17.272 4.911 16.456 C 7.613 15.212 8.351 15.24 11 13" stroke-width="2"/>',
+  history: '<path d="M 10 18 L 10 11" stroke-width="2"/><path d="M 11.119 2.205 C 11.675 1.932 12.325 1.932 12.881 2.205 L 20.721 6.051 C 20.93 6.153 21.041 6.387 20.988 6.613 C 20.935 6.84 20.733 7 20.5 7 L 3.5 7 C 3.267 7 3.065 6.84 3.013 6.613 C 2.96 6.386 3.071 6.153 3.28 6.051 Z" stroke-width="2"/><path d="M 14 18 L 14 11" stroke-width="2"/><path d="M 18 18 L 18 11" stroke-width="2"/><path d="M 3 22 L 21 22" stroke-width="2"/><path d="M 6 18 L 6 11" stroke-width="2"/>',
+  map: '<path d="M 14.106 5.553 C 14.669 5.834 15.331 5.834 15.894 5.553 L 19.553 3.723 C 19.863 3.568 20.232 3.585 20.526 3.767 C 20.821 3.95 21.001 4.272 21 4.619 L 21 17.383 C 21 17.762 20.786 18.108 20.447 18.277 L 15.894 20.554 C 15.331 20.835 14.669 20.835 14.106 20.554 L 9.894 18.448 C 9.331 18.167 8.669 18.167 8.106 18.448 L 4.447 20.278 C 4.137 20.433 3.768 20.416 3.473 20.233 C 3.178 20.051 2.999 19.728 3 19.381 L 3 6.618 C 3 6.239 3.214 5.893 3.553 5.724 L 8.106 3.447 C 8.669 3.166 9.331 3.166 9.894 3.447 Z" stroke-width="2"/><path d="M 15 5.764 L 15 20.764" stroke-width="2"/><path d="M 9 3.236 L 9 18.236" stroke-width="2"/>',
+  palette: '<path d="M 12 22 C 6.477 22 2 17.523 2 12 C 2 6.477 6.477 2 12 2 C 17.523 2 22 6.029 22 11 C 22 13.761 19.761 16 17 16 L 14.75 16 C 14.087 16 13.481 16.375 13.185 16.967 C 12.888 17.56 12.952 18.27 13.35 18.8 L 13.65 19.2 C 14.048 19.73 14.112 20.44 13.815 21.033 C 13.519 21.625 12.913 22 12.25 22 Z" stroke-width="2"/><path d="M 14 6.5 C 14 6.776 13.776 7 13.5 7 C 13.224 7 13 6.776 13 6.5 C 13 6.224 13.224 6 13.5 6 C 13.776 6 14 6.224 14 6.5 Z" stroke-width="2"/><path d="M 18 10.5 C 18 10.776 17.776 11 17.5 11 C 17.224 11 17 10.776 17 10.5 C 17 10.224 17.224 10 17.5 10 C 17.776 10 18 10.224 18 10.5 Z" stroke-width="2"/><path d="M 7 12.5 C 7 12.776 6.776 13 6.5 13 C 6.224 13 6 12.776 6 12.5 C 6 12.224 6.224 12 6.5 12 C 6.776 12 7 12.224 7 12.5 Z" stroke-width="2"/><path d="M 9 7.5 C 9 7.776 8.776 8 8.5 8 C 8.224 8 8 7.776 8 7.5 C 8 7.224 8.224 7 8.5 7 C 8.776 7 9 7.224 9 7.5 Z" stroke-width="2"/>',
+  music: '<path d="M9 18 L9 5 L21 3 L21 16" stroke-width="2"/><path d="M 9 18 C 9 19.657 7.657 21 6 21 C 4.343 21 3 19.657 3 18 C 3 16.343 4.343 15 6 15 C 7.657 15 9 16.343 9 18 Z" stroke-width="2"/><path d="M 21 16 C 21 17.657 19.657 19 18 19 C 16.343 19 15 17.657 15 16 C 15 14.343 16.343 13 18 13 C 19.657 13 21 14.343 21 16 Z" stroke-width="2"/>',
+  ball: '<path d="M 11 7 C 15.082 7 19.011 8.56 21.98 11.362" stroke-width="2"/><path d="M 12 12 C 9.895 14.755 6.778 16.555 3.34 17" stroke-width="2"/><path d="M 16.83 13.634 C 14.789 17.169 11.474 19.791 7.563 20.962" stroke-width="2"/><path d="M 20.66 17 C 18.555 14.245 15.438 12.445 12 12 C 10.667 8.8 10.667 5.2 12 2" stroke-width="2"/><path d="M 8.17 15.366 C 6.129 11.831 5.516 7.649 6.457 3.676" stroke-width="2"/><path d="M 22 12 C 22 17.523 17.523 22 12 22 C 6.477 22 2 17.523 2 12 C 2 6.477 6.477 2 12 2 C 17.523 2 22 6.477 22 12 Z" stroke-width="2"/>',
+  code: '<path d="M 16 18 L 22 12 L 16 6" stroke-width="2"/><path d="M 8 6 L 2 12 L 8 18" stroke-width="2"/>',
+  chart: '<path d="M 3 3 L 3 19 C 3 20.105 3.895 21 5 21 L 21 21" stroke-width="2"/><path d="M 7 16 L 15 16" stroke-width="2"/><path d="M 7 11 L 19 11" stroke-width="2"/><path d="M 7 6 L 10 6" stroke-width="2"/>',
+  hammer: '<path d="M 9.671 4.136 C 9.785 2.935 10.794 2.017 12 2.017 C 13.207 2.017 14.216 2.935 14.33 4.136 C 14.397 4.896 14.831 5.575 15.491 5.957 C 16.152 6.338 16.957 6.373 17.649 6.051 C 18.745 5.553 20.04 5.969 20.643 7.011 C 21.245 8.054 20.958 9.383 19.979 10.084 C 19.355 10.522 18.983 11.237 18.983 11.999 C 18.983 12.762 19.355 13.477 19.979 13.915 C 20.958 14.616 21.245 15.945 20.643 16.988 C 20.04 18.03 18.745 18.446 17.649 17.948 C 16.957 17.626 16.152 17.661 15.491 18.042 C 14.831 18.424 14.397 19.103 14.33 19.863 C 14.216 21.064 13.207 21.982 12.001 21.982 C 10.794 21.982 9.785 21.064 9.671 19.863 C 9.604 19.103 9.17 18.423 8.509 18.042 C 7.848 17.66 7.043 17.625 6.351 17.948 C 5.255 18.446 3.96 18.03 3.357 16.988 C 2.755 15.945 3.042 14.616 4.021 13.915 C 4.645 13.477 5.017 12.762 5.017 11.999 C 5.017 11.237 4.645 10.522 4.021 10.084 C 3.044 9.383 2.757 8.054 3.359 7.013 C 3.961 5.971 5.254 5.555 6.35 6.051 C 7.042 6.373 7.847 6.338 8.508 5.957 C 9.168 5.575 9.602 4.896 9.669 4.136" stroke-width="2"/><path d="M 15 12 C 15 13.657 13.657 15 12 15 C 10.343 15 9 13.657 9 12 C 9 10.343 10.343 9 12 9 C 13.657 9 15 10.343 15 12 Z" stroke-width="2"/>',
+  backpack: '<path d="M 4 10 C 4 7.791 5.791 6 8 6 L 16 6 C 18.209 6 20 7.791 20 10 L 20 20 C 20 21.105 19.105 22 18 22 L 6 22 C 4.895 22 4 21.105 4 20 Z" stroke-width="2"/><path d="M 8 10 L 16 10" stroke-width="2"/><path d="M 8 18 L 16 18" stroke-width="2"/><path d="M 8 22 L 8 16 C 8 14.895 8.895 14 10 14 L 14 14 C 15.105 14 16 14.895 16 16 L 16 22" stroke-width="2"/><path d="M 9 6 L 9 4 C 9 2.895 9.895 2 11 2 L 13 2 C 14.105 2 15 2.895 15 4 L 15 6" stroke-width="2"/>',
+  star: '<path d="M 11.525 2.295 C 11.614 2.114 11.798 2 12 2 C 12.202 2 12.386 2.114 12.475 2.295 L 14.785 6.974 C 15.093 7.599 15.69 8.033 16.38 8.134 L 21.546 8.89 C 21.746 8.919 21.912 9.059 21.974 9.251 C 22.036 9.442 21.984 9.653 21.84 9.794 L 18.104 13.432 C 17.603 13.919 17.375 14.622 17.493 15.31 L 18.375 20.45 C 18.41 20.65 18.329 20.852 18.165 20.971 C 18.001 21.09 17.783 21.105 17.604 21.01 L 12.986 18.582 C 12.368 18.257 11.631 18.257 11.013 18.582 L 6.396 21.01 C 6.217 21.105 6 21.089 5.836 20.97 C 5.673 20.851 5.591 20.649 5.626 20.45 L 6.507 15.311 C 6.625 14.622 6.397 13.919 5.896 13.432 L 2.16 9.795 C 2.014 9.654 1.962 9.443 2.024 9.25 C 2.087 9.058 2.253 8.917 2.454 8.889 L 7.619 8.134 C 8.31 8.034 8.907 7.6 9.216 6.974 Z" stroke-width="2"/>',
+  clock: '<path d="M 22 12 C 22 17.523 17.523 22 12 22 C 6.477 22 2 17.523 2 12 C 2 6.477 6.477 2 12 2 C 17.523 2 22 6.477 22 12 Z" stroke-width="2"/><path d="M 12 6 L 12 12 L 16 14" stroke-width="2"/>',
+  wallet: '<path d="M 19 7 L 19 4 C 19 3.448 18.552 3 18 3 L 5 3 C 3.895 3 3 3.895 3 5 C 3 6.105 3.895 7 5 7 L 20 7 C 20.552 7 21 7.448 21 8 L 21 12 L 18 12 C 16.895 12 16 12.895 16 14 C 16 15.105 16.895 16 18 16 L 21 16 C 21.552 16 22 15.552 22 15 L 22 13 C 22 12.448 21.552 12 21 12" stroke-width="2"/><path d="M 3 5 L 3 19 C 3 20.105 3.895 21 5 21 L 20 21 C 20.552 21 21 20.552 21 20 L 21 16" stroke-width="2"/>',
+  dumbbell: '<path d="M 17.596 12.768 C 18.377 13.549 19.644 13.549 20.425 12.768 C 21.206 11.987 21.206 10.72 20.425 9.939 L 18.657 8.172 C 19.438 8.953 20.705 8.953 21.485 8.171 C 22.266 7.39 22.266 6.124 21.485 5.343 L 18.657 2.515 C 17.876 1.734 16.61 1.734 15.829 2.515 C 15.047 3.295 15.047 4.562 15.828 5.343 L 14.061 3.575 C 13.28 2.794 12.013 2.794 11.232 3.575 C 10.451 4.356 10.451 5.623 11.232 6.404 Z" stroke-width="2"/><path d="M 2.5 21.5 L 3.9 20.1" stroke-width="2"/><path d="M 20.1 3.9 L 21.5 2.5" stroke-width="2"/><path d="M 5.343 21.485 C 6.124 22.266 7.39 22.266 8.171 21.485 C 8.953 20.705 8.953 19.438 8.172 18.657 L 9.939 20.425 C 10.72 21.206 11.987 21.206 12.768 20.425 C 13.549 19.644 13.549 18.377 12.768 17.596 L 6.404 11.232 C 5.623 10.451 4.356 10.451 3.575 11.232 C 2.794 12.013 2.794 13.28 3.575 14.061 L 5.343 15.828 C 4.562 15.047 3.295 15.047 2.515 15.829 C 1.734 16.61 1.734 17.876 2.515 18.657 Z" stroke-width="2"/><path d="M 9.6 14.4 L 14.4 9.6" stroke-width="2"/>',
+};
+const ICON_IDS = ["calc","book","pen","letter","earth","atom","flask","dna","history","map","palette","music","ball","code","chart","hammer","backpack","star","clock","wallet","dumbbell"];
+
+/* Chrome icons: filled Material Design icons, same as Android Icons.Default.* */
+const UI_ICONS = {
+  gear: '<path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/>',
+  chevron: '<path d="M7 10l5 5 5-5z"/>',
+  plus: '<path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>',
+  check: '<path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>',
+  edit: '<path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34a1.003 1.003 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>',
+  trash: '<path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>',
+  back: '<path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/>',
+};
+
+function svg(id, size) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">${ICON_PATHS[id] || ICON_PATHS.backpack}</svg>`;
+}
+function ui(id, size) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor">${UI_ICONS[id]}</svg>`;
+}
+
+/* ---------- Model + auto icons (ported from Kotlin) ---------- */
+function autoIconId(name) {
+  const n = (name || "").toLowerCase().replace(/[^a-zäöüß]/g, "");
+  if (n.startsWith("ma") || n.includes("mathe") || n.includes("math")) return "calc";
+  if (n.startsWith("de") || n.includes("deutsch")) return "pen";
+  if (n.startsWith("en") || n.includes("engl")) return "letter";
+  if (n.startsWith("fr") || n.includes("franz")) return "letter";
+  if (n.startsWith("la") || n.includes("latein")) return "letter";
+  if (n.startsWith("spd") || n.includes("span")) return "letter";
+  if (n.startsWith("ph") || n.includes("phys")) return "atom";
+  if (n.startsWith("ch") || n.includes("chem")) return "flask";
+  if (n.startsWith("bi") || n.includes("bio")) return "dna";
+  if (n.startsWith("geo") || n.includes("erde")) return "earth";
+  if (n.startsWith("ek")) return "earth";
+  if (n.startsWith("ge") || n.includes("gesch")) return "history";
+  if (n.startsWith("ku") || n.includes("kunst")) return "palette";
+  if (n.startsWith("mu") || n.includes("musik")) return "music";
+  if (n.startsWith("spd") || n.startsWith("sp") || n.includes("sport")) return "ball";
+  if (n.startsWith("in") || n.includes("info")) return "code";
+  if (n.startsWith("wi") || n.includes("wirt")) return "chart";
+  if (n.startsWith("te") || n.includes("tech")) return "hammer";
+  if (n.startsWith("re") || n.startsWith("ev") || n.includes("ethik") || n.includes("rel")) return "letter";
+  if (n.includes("wk") || n.includes("work")) return "hammer";
+  return "backpack";
+}
+const effectiveIconId = (s) => s.iconId || autoIconId(s.name);
+
+/* ---------- Grade calc (ported from GradeCalc.kt) ---------- */
+const GradeCalc = {
+  mean(entries) {
+    if (!entries.length) return null;
+    const total = entries.reduce((a, e) => a + Math.max(0, e.weightPercent ?? 0.5), 0);
+    if (total > 0) return entries.reduce((a, e) => a + e.value * (e.weightPercent ?? 0.5), 0) / total;
+    return entries.reduce((a, e) => a + e.value, 0) / entries.length;
+  },
+  combineAvg(written, oral, writtenPercent) {
+    if (written == null && oral == null) return null;
+    if (written == null) return oral;
+    if (oral == null) return written;
+    return writtenPercent * written + (1 - writtenPercent) * oral;
+  },
+  weightedAverage(pairs) {
+    let sw = 0, sww = 0;
+    for (const [v, w] of pairs) { if (w == null) continue; sw += v * w; sww += w; }
+    return sww === 0 ? null : sw / sww;
+  },
+  halfFinal(s, entries, half) {
+    const ov = half === "H1" ? s.overrideH1 : s.overrideH2;
+    if (ov != null) return ov;
+    const wp = half === "H1" ? s.writtenPercentH1 : s.writtenPercentH2;
+    const f = entries.filter(e => e.halfYear === half);
+    return GradeCalc.combineAvg(GradeCalc.mean(f.filter(e => e.type === "WRITTEN")), GradeCalc.mean(f.filter(e => e.type === "ORAL")), wp);
+  },
+  yearFinal(s, entries) {
+    if (s.finaleOverride != null) return s.finaleOverride;
+    const halves = [GradeCalc.halfFinal(s, entries, "H1"), GradeCalc.halfFinal(s, entries, "H2")].filter(v => v != null);
+    return GradeCalc.weightedAverage(halves.map(v => [v, 1]));
+  },
+  computedHalf(s, entries, half) {
+    const wp = half === "H1" ? s.writtenPercentH1 : s.writtenPercentH2;
+    const f = entries.filter(e => e.halfYear === half);
+    return GradeCalc.combineAvg(GradeCalc.mean(f.filter(e => e.type === "WRITTEN")), GradeCalc.mean(f.filter(e => e.type === "ORAL")), wp);
+  },
+  computedYear(s, entries) {
+    const halves = [GradeCalc.computedHalf(s, entries, "H1"), GradeCalc.computedHalf(s, entries, "H2")].filter(v => v != null);
+    return GradeCalc.weightedAverage(halves.map(v => [v, 1]));
+  },
+  overallAverage(subjects, entries, half) {
+    const pairs = [];
+    for (const s of subjects) {
+      const f = entries.filter(e => e.subjectId === s.id);
+      const val = half == null ? GradeCalc.yearFinal(s, f) : GradeCalc.halfFinal(s, f, half);
+      if (val != null) pairs.push([val, s.weight ?? 1]);
+    }
+    return GradeCalc.weightedAverage(pairs);
+  },
+  format(v) { return de(v, 1); },
+  formatOverall(p) { return `${de(p, 1)} (${de((17 - p) / 3, 2)})`; },
+};
+function de(x, digits) { return x.toFixed(digits).replace(".", ","); }
+
+function gradeColor(v) {
+  const dark = !window.matchMedia("(prefers-color-scheme: light)").matches;
+  const pal = dark
+    ? [[0xef,0x9a,0x9a],[0xff,0xe0,0x82],[0xa5,0xd6,0xa7]]
+    : [[0xc6,0x28,0x28],[0xf9,0xa8,0x25],[0x2e,0x7d,0x32]];
+  let t = Math.min(1, Math.max(0, (v - 1) / 14));
+  let a, b, f;
+  if (t < 0.5) { a = pal[0]; b = pal[1]; f = t * 2; } else { a = pal[1]; b = pal[2]; f = (t - 0.5) * 2; }
+  const c = a.map((x, i) => Math.round(x + (b[i] - x) * f));
+  return `rgb(${c[0]},${c[1]},${c[2]})`;
+}
+
+/* ---------- Storage (same JSON shape as Android noten.json) ---------- */
+const STORAGE_KEY = "***";
+const YEARS = [11, 12, 13];
+const DEFAULT_YEAR = 13;
+const MAX_ENTRIES_PER_TYPE = 2;
+
+function defaultAppData() {
+  return { subjects: [], entries: [], config: { defaultScale: "POINTS_15", slotMultipliers: { NONE: 1, P1: 2, P2: 2, P3: 1, P4: 1, P5: 1 }, untisSchool: null, untisUser: null }, entryHalf: "H1" };
+}
+function normalizeSubject(s) {
+  return {
+    id: s.id, name: s.name ?? "", teacherName: s.teacherName ?? null,
+    scale: "POINTS_15", examSlot: s.examSlot ?? "NONE",
+    writtenPercentH1: s.writtenPercentH1 ?? 0.4, writtenPercentH2: s.writtenPercentH2 ?? 0.4,
+    weight: s.weight ?? 1, overrideH1: s.overrideH1 ?? null, overrideH2: s.overrideH2 ?? null,
+    finaleOverride: s.finaleOverride ?? null, iconId: s.iconId ?? null,
+    untisSubjectId: s.untisSubjectId ?? null,
+  };
+}
+function migrate(data) {
+  for (const s of data.subjects) {
+    if (s.writtenPercent != null) { s.writtenPercentH1 = s.writtenPercent; s.writtenPercentH2 = s.writtenPercent; delete s.writtenPercent; }
+    if (s.overrideActive === true && s.overrideValue != null) { s.overrideH1 = s.overrideValue; s.overrideH2 = s.overrideValue; }
+    delete s.overrideActive; delete s.overrideValue;
+  }
+  for (const e of data.entries) {
+    if (e.weightPercent == null) e.weightPercent = 0.5;
+  }
+  const groups = {};
+  for (const e of data.entries) { const k = `${e.subjectId}|${e.type}|${e.halfYear}`; (groups[k] ??= []).push(e); }
+  for (const g of Object.values(groups)) {
+    const sum = g.reduce((a, e) => a + e.weightPercent, 0);
+    if (Math.abs(sum - 1) > 1e-6) for (const e of g) e.weightPercent = 0.5;
+  }
+  return data;
+}
+function loadStore() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return { activeYear: DEFAULT_YEAR, years: {} };
+    const root = JSON.parse(raw);
+    if (root && !root.years) {
+      // Legacy plain AppData -> belongs to default year
+      return { activeYear: DEFAULT_YEAR, years: { [DEFAULT_YEAR]: migrate(root) } };
+    }
+    return { activeYear: root.activeYear ?? DEFAULT_YEAR, years: root.years ?? {} };
+  } catch { return { activeYear: DEFAULT_YEAR, years: {} }; }
+}
+function persist() { localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); }
+
+let store = loadStore();
+function currentData() {
+  if (!store.years[store.activeYear]) store.years[store.activeYear] = defaultAppData();
+  return migrate(store.years[store.activeYear]);
+}
+function saveCurrent(data) { store.years[store.activeYear] = data; persist(); }
+function mut(fn) { const d = currentData(); fn(d); saveCurrent(d); render(); }
+function uid() { return crypto.randomUUID ? crypto.randomUUID() : "id-" + Date.now() + "-" + Math.random().toString(36).slice(2); }
+
+/* ---------- App state ---------- */
+const S = { screen: "home", subjectId: null, half: currentData().entryHalf ?? "H1", yearMenu: false };
+
+const $ = (sel) => document.querySelector(sel);
+const app = $("#app");
+function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(toast._h); toast._h = setTimeout(() => t.style.display = "none", 2500); }
+
+/* ---------- Dialog helper ---------- */
+let dialogStack = [];
+function dialog(html) {
+  const ov = document.createElement("div");
+  ov.className = "overlay";
+  ov.innerHTML = `<div class="dialog">${html}</div>`;
+  ov.addEventListener("click", (e) => { if (e.target === ov) closeDialog(); });
+  document.body.appendChild(ov);
+  dialogStack.push(ov);
+  return ov;
+}
+function closeDialog() { const ov = dialogStack.pop(); if (ov) ov.remove(); }
+function closeAllDialogs() { while (dialogStack.length) closeDialog(); }
+
+/* ---------- Parse helpers ---------- */
+function parsePoints(str) {
+  if (str == null) return null;
+  const v = parseFloat(String(str).trim().replace(",", "."));
+  return Number.isFinite(v) && v >= 0 && v <= 15 ? v : null;
+}
+
+/* ================= HOME ================= */
+function renderHome() {
+  const d = currentData();
+  const subjects = d.subjects;
+  const half = S.half; // "H1" | "H2" | null (Ende)
+  const showEnde = half === null;
+  const overall = GradeCalc.overallAverage(subjects, d.entries, half);
+
+
+  app.innerHTML = `
+    <div class="header">
+      <span class="brand">EinsKomma</span>
+      <button class="icon-btn" id="year-btn" title="Jahrgangsstufe wählen">${ui("chevron", 22)}</button>
+      <span class="grow"></span>
+      <button class="icon-btn" id="settings-btn" title="Einstellungen">${ui("gear", 22)}</button>
+    </div>
+    <div class="pager" id="pager">
+      <div class="slide" style="display:flex;flex-direction:column;gap:10px;flex:1">
+        <div class="card" id="schnitt-card" style="cursor:pointer">
+          <div class="title" style="font-size:15px">${showEnde ? "Jahresschnitt" : half === "H1" ? "Halbjahr 1" : "Halbjahr 2"}</div>
+          <div class="display" style="color:${overall != null ? gradeColor(overall) : "var(--on-var)"}">${overall != null ? GradeCalc.formatOverall(overall) : "-"}</div>
+        </div>
+        ${subjects.map(s => {
+          const f = d.entries.filter(e => e.subjectId === s.id);
+          const ov = showEnde ? s.finaleOverride : (half === "H1" ? s.overrideH1 : s.overrideH2);
+          const val = ov != null ? ov : (showEnde ? GradeCalc.yearFinal(s, f) : GradeCalc.halfFinal(s, f, half));
+          const comp = showEnde ? GradeCalc.computedYear(s, f) : GradeCalc.computedHalf(s, f, half);
+          return `<div class="card subject-card" data-subject="${s.id}">
+            <div class="icon">${svg(effectiveIconId(s), 32)}</div>
+            <div class="names"><div class="title" style="font-size:15px">${esc(s.name)}</div>${s.teacherName ? `<div class="small muted">${esc(s.teacherName)}</div>` : ""}</div>
+            <div class="val" style="color:${val != null ? gradeColor(val) : "var(--on-var)"}">${val != null ? GradeCalc.format(val) : "-"}${ov != null && comp != null ? `<span class="calc">(${GradeCalc.format(comp)})</span>` : ""}</div>
+          </div>`;
+        }).join("")}
+        ${subjects.length === 0 ? `<div class="card small muted" style="text-align:center">Noch keine Fächer. Tippe auf +, um ein Fach hinzuzufügen.<br>Untis-Import gibt es in der Android-App.</div>` : ""}
+      </div>
+    </div>
+    <div class="bottombar">
+      <div class="segmented">
+        <button data-half="H1" class="${!showEnde && half === "H1" ? "sel" : ""}">H1</button>
+        <button data-half="H2" class="${!showEnde && half === "H2" ? "sel" : ""}">H2</button>
+        <button data-half="ende" class="${showEnde ? "sel" : ""}">Ende</button>
+      </div>
+      ${!showEnde ? `<button class="fab" id="add-subject" title="Fach hinzufügen">${ui("plus", 26)}</button>` : ""}
+    </div>`;
+
+  $("#year-btn").onclick = (e) => { e.stopPropagation(); toggleYearMenu(); };
+  $("#settings-btn").onclick = () => { closeYearMenu(); S.screen = "settings"; render(); };
+  app.querySelectorAll(".segmented button").forEach(b => b.onclick = () => setHalf(b.dataset.half === "ende" ? null : b.dataset.half));
+  const fab = $("#add-subject"); if (fab) fab.onclick = addSubjectDialog;
+  $("#schnitt-card").onclick = () => schnittDetails(half);
+  bindSubjectCards();
+  bindSwipe();
+}
+
+function bindSubjectCards() {
+  app.querySelectorAll(".subject-card").forEach(card => {
+    const id = card.dataset.subject;
+    let pressTimer = null, longPressed = false, sx = 0, sy = 0;
+    const start = (e) => { longPressed = false; sx = e.clientX; sy = e.clientY; pressTimer = setTimeout(() => { longPressed = true; subjectMenu(id); }, 500); };
+    const cancel = () => clearTimeout(pressTimer);
+    card.addEventListener("pointerdown", start);
+    card.addEventListener("pointerup", (e) => {
+      cancel();
+      const moved = Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy);
+      if (!longPressed && !dialogStack.length && moved <= 10) openSubject(id);
+    });
+    card.addEventListener("pointercancel", cancel);
+    card.addEventListener("pointermove", (e) => { if (Math.abs(e.movementX) + Math.abs(e.movementY) > 8) cancel(); });
+    card.addEventListener("contextmenu", (e) => { e.preventDefault(); if (longPressed || dialogStack.length) return; subjectMenu(id); });
+  });
+}
+
+function bindSwipe() {
+  const pager = $("#pager");
+  if (!pager) return;
+  let sx = null, sy = null;
+  const handle = (x, y) => {
+    if (sx == null) return;
+    const dx = x - sx, dy = y - sy;
+    sx = null;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      const order = ["H1", "H2", null];
+      const idx = order.findIndex(h => h === S.half);
+      const next = order[Math.min(2, Math.max(0, idx + (dx < 0 ? 1 : -1)))];
+      setHalf(next);
+    }
+  };
+  pager.addEventListener("touchstart", (e) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+  pager.addEventListener("touchend", (e) => handle(e.changedTouches[0].clientX, e.changedTouches[0].clientY), { passive: true });
+  pager.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") { sx = e.clientX; sy = e.clientY; } });
+  pager.addEventListener("pointerup", (e) => { if (e.pointerType === "mouse") handle(e.clientX, e.clientY); });
+}
+
+function closeYearMenu() { document.querySelector(".menu")?.remove(); S.yearMenu = false; }
+function toggleYearMenu() {
+  if (S.yearMenu) { closeYearMenu(); return; }
+  const menu = document.createElement("div");
+  menu.className = "menu";
+  menu.innerHTML = YEARS.map(y =>
+    `<button data-year="${y}"><span class="grow">${y}</span>${y === store.activeYear ? ui("check", 18) : ""}</button>`).join("");
+  document.querySelector(".header").appendChild(menu);
+  S.yearMenu = true;
+  menu.querySelectorAll("button").forEach(b => b.onclick = (e) => { e.stopPropagation(); closeYearMenu(); selectYear(parseInt(b.dataset.year)); });
+  setTimeout(() => document.addEventListener("click", closeYearMenu, { once: true }), 0);
+}
+
+function setHalf(half) {
+  S.half = half;
+  mut(d => { if (half) d.entryHalf = half; });
+}
+function selectYear(year) {
+  if (year === store.activeYear || !YEARS.includes(year)) { S.yearMenu = false; renderHome(); return; }
+  saveCurrent(currentData());
+  store.activeYear = year; persist();
+  S.yearMenu = false; S.half = currentData().entryHalf ?? "H1";
+  render();
+}
+function openSubject(id) { S.subjectId = id; S.screen = "subject"; render(); }
+
+function schnittDetails(half) {
+  const d = currentData();
+  const rows = d.subjects.map(s => {
+    const f = d.entries.filter(e => e.subjectId === s.id);
+    const val = half == null ? GradeCalc.yearFinal(s, f) : GradeCalc.halfFinal(s, f, half);
+    if (val == null) return "";
+    const w = s.weight ?? 1;
+    return `<div class="row small"><span class="grow">${esc(s.name)}</span><span class="muted">${GradeCalc.format(val)} × ${de(w, 1)} = ${de(val * w, 1)}</span></div>`;
+  }).join("");
+  const overall = GradeCalc.overallAverage(d.subjects, d.entries, half);
+  const title = half == null ? "Jahresschnitt-Details" : half === "H1" ? "Halbjahr 1 Details" : "Halbjahr 2 Details";
+  dialog(`<h3>${title}</h3>${rows || '<div class="small muted">Noch keine Noten.</div>'}
+    <div class="row" style="margin-top:8px"><span class="grow title">Gesamt</span><span class="title" style="color:${overall != null ? gradeColor(overall) : ""}">${overall != null ? GradeCalc.formatOverall(overall) : "-"}</span></div>
+    <div class="actions"><button class="btn text" onclick="closeDialog()">Schließen</button></div>`);
+}
+
+function addSubjectDialog() {
+  const ov = dialog(`<h3>Fach hinzufügen</h3>
+    <label class="field-label">Name</label><input class="field" id="d-name" autofocus>
+    <label class="field-label">Lehrer (optional)</label><input class="field" id="d-teacher">
+    <div class="actions"><button class="btn text" onclick="closeDialog()">Abbrechen</button>
+    <button class="btn" id="d-ok">Hinzufügen</button></div>`);
+  const ok = () => {
+    const name = $("#d-name").value.trim();
+    if (!name) return;
+    const teacher = $("#d-teacher").value.trim();
+    mut(d => d.subjects.push({ id: uid(), name, teacherName: teacher || null, scale: "POINTS_15", examSlot: "NONE", writtenPercentH1: 0.4, writtenPercentH2: 0.4, weight: 1, overrideH1: null, overrideH2: null, finaleOverride: null, iconId: null, untisSubjectId: null }));
+    closeDialog();
+  };
+  $("#d-ok").onclick = ok;
+  ov.addEventListener("keydown", e => { if (e.key === "Enter") ok(); });
+}
+
+function subjectMenu(id) {
+  if (dialogStack.length) return;
+  const d = currentData();
+  const s = d.subjects.find(x => x.id === id); if (!s) return;
+  dialog(`<h3>${esc(s.name)}</h3>
+    <button class="btn text" style="text-align:left" id="m-edit">Bearbeiten</button>
+    <button class="btn text" style="text-align:left" id="m-del">Löschen</button>
+    <div class="actions"><button class="btn text" onclick="closeDialog()">Abbrechen</button></div>`);
+  $("#m-edit").onclick = () => { closeDialog(); editSubjectDialog(s); };
+  $("#m-del").onclick = () => { closeDialog(); deleteSubjectDialog(s); };
+}
+
+function deleteSubjectDialog(s) {
+  dialog(`<h3>Fach löschen?</h3>
+    <p class="small">Fach '${esc(s.name)}' wirklich löschen? Wird für alle Halbjahre gelöscht (Noten + Gewichtungen + Override).</p>
+    <div class="actions"><button class="btn text" onclick="closeDialog()">Abbrechen</button><button class="btn" id="del-ok">Löschen</button></div>`);
+  $("#del-ok").onclick = () => { mut(d => { d.subjects = d.subjects.filter(x => x.id !== s.id); d.entries = d.entries.filter(e => e.subjectId !== s.id); }); closeDialog(); if (S.screen === "subject") { S.screen = "home"; S.subjectId = null; } render(); };
+}
+
+function editSubjectDialog(s) {
+  dialog(`<h3>Fach bearbeiten</h3>
+    <label class="field-label">Name</label><input class="field" id="e-name" value="${esc(s.name)}">
+    <label class="field-label">Lehrer (optional)</label><input class="field" id="e-teacher" value="${esc(s.teacherName ?? "")}">
+    <span class="field-label">Icon</span>
+    <div class="icon-row" id="e-icons"></div>
+    <div class="actions"><button class="btn text" onclick="closeDialog()">Abbrechen</button><button class="btn" id="e-ok">Speichern</button></div>`);
+  let icon = s.iconId;
+  const row = $("#e-icons");
+  function paint() {
+    row.innerHTML = `<button class="icon-chip ${icon == null ? "sel" : ""}" data-icon=""><span>${svg(autoIconId($("#e-name").value), 20)}<span class="auto">Auto</span></span></button>` +
+      ICON_IDS.map(id => `<button class="icon-chip ${icon === id ? "sel" : ""}" data-icon="${id}">${svg(id, 24)}</button>`).join("");
+    row.querySelectorAll(".icon-chip").forEach(c => c.onclick = () => { icon = c.dataset.icon || null; paint(); });
+  }
+  paint();
+  $("#e-ok").onclick = () => {
+    const name = $("#e-name").value.trim(); if (!name) return;
+    const teacher = $("#e-teacher").value.trim();
+    mut(d => d.subjects.forEach(x => { if (x.id === s.id) { x.name = name; x.teacherName = teacher || null; x.iconId = icon; } }));
+    closeDialog();
+  };
+}
+
+/* ================= SUBJECT DETAIL ================= */
+function renderSubject() {
+  const d = currentData();
+  const s = d.subjects.find(x => x.id === S.subjectId);
+  if (!s) { S.screen = "home"; render(); return; }
+  const entries = d.entries.filter(e => e.subjectId === s.id);
+  const half = S.half;
+  const ende = half === null;
+
+  let body = "";
+  if (ende) {
+    const fin = GradeCalc.yearFinal(s, entries);
+    const comp = GradeCalc.computedYear(s, entries);
+    body = `
+      <div class="card"><div class="title" style="font-size:15px">Endnote</div>
+        <div class="row"><div class="display grow" style="color:${fin != null ? gradeColor(fin) : "var(--on-var)"}">${fin != null ? GradeCalc.format(fin) : "-"}</div>
+        ${s.finaleOverride != null && comp != null ? `<span class="small muted">(${GradeCalc.format(comp)})</span>` : ""}</div></div>
+      <div class="row">${s.finaleOverride == null
+        ? `<button class="btn outline" id="set-finale">Endnote setzen</button>`
+        : `<button class="btn outline" id="rm-finale">Endnote entfernen</button>`}</div>`;
+  } else {
+    const ov = half === "H1" ? s.overrideH1 : s.overrideH2;
+    const fin = GradeCalc.halfFinal(s, entries, half);
+    const comp = GradeCalc.computedHalf(s, entries, half);
+    const wp = half === "H1" ? s.writtenPercentH1 : s.writtenPercentH2;
+    const wInt = Math.round(wp * 100), oInt = 100 - wInt;
+    const entryCards = ["WRITTEN", "ORAL"].map(type => {
+      const list = entries.filter(e => e.halfYear === half && e.type === type).sort((a, b) => a.timestamp - b.timestamp);
+      if (!list.length) return "";
+      let weightRow = "";
+      if (list.length === 2) {
+        const pct = Math.round(list[0].weightPercent * 100);
+        weightRow = `<div class="slider-row small"><span class="lbl muted">${pct}% / ${100 - pct}%</span><input type="range" min="0" max="100" step="5" value="${pct}" data-entry-weight="${list[0].id}"></div>`;
+      }
+      return `<div class="card"><div class="title small" style="margin-bottom:6px">${type === "WRITTEN" ? "Schriftlich" : "Mündlich"}</div>
+        ${list.map(e => `<div class="entry-row"><span class="val">${GradeCalc.format(e.value)}</span>
+          <button class="icon-btn" data-edit-entry="${e.id}" title="Note bearbeiten">${ui("edit", 18)}</button>
+          <button class="icon-btn" data-del-entry="${e.id}" title="Löschen">${ui("trash", 18)}</button></div>`).join("")}
+        ${weightRow}</div>`;
+    }).join("");
+    body = `
+      <div class="card"><div class="title" style="font-size:15px">Endnote ${half === "H1" ? "Halbjahr 1" : "Halbjahr 2"}</div>
+        <div class="row"><div class="display grow" style="color:${fin != null ? gradeColor(fin) : "var(--on-var)"}">${fin != null ? GradeCalc.format(fin) : "-"}</div>
+        ${ov != null && comp != null ? `<span class="small muted">(${GradeCalc.format(comp)})</span>` : ""}</div></div>
+      <div class="card" style="display:flex;flex-direction:column;gap:10px">
+        <div class="title" style="font-size:15px">Gewichtung ${half === "H1" ? "Halbjahr 1" : "Halbjahr 2"}</div>
+        <div class="slider-row"><span class="lbl" id="wp-lbl">Schriftlich ${wInt}%</span><input type="range" id="wp-slider" min="0" max="100" step="5" value="${wInt}"></div>
+        <div class="slider-row"><span class="lbl" id="op-lbl">Mündlich ${oInt}%</span><input type="range" id="op-slider" min="0" max="100" step="5" value="${oInt}"></div>
+      </div>
+      <div class="card" style="display:flex;flex-direction:column;gap:10px">
+        <div class="title" style="font-size:15px">Gewichtung für den Schnitt</div>
+        <input type="range" id="weight-slider" min="0" max="2" step="0.5" value="${s.weight}">
+        <div class="small muted" id="weight-lbl">Gewichtung: ${de(s.weight, 1)}x</div>
+      </div>
+      ${entryCards}
+      <div class="row">
+        <button class="btn" id="add-entry">Note hinzufügen</button>
+        ${ov == null ? `<button class="btn outline" id="set-ov">Endnote setzen</button>` : `<button class="btn outline" id="rm-ov">Endnote entfernen</button>`}
+      </div>`;
+  }
+
+  app.innerHTML = `
+    <div class="row" style="padding:4px 2px">
+      <button class="icon-btn" id="back">${ui("back", 22)}</button>
+      <div style="width:28px;height:28px">${svg(effectiveIconId(s), 28)}</div>
+      <div><div class="title">${esc(s.name)}</div>${s.teacherName ? `<div class="small muted">${esc(s.teacherName)}</div>` : ""}</div>
+      <span class="grow"></span>
+      <button class="icon-btn" id="edit-subj" title="Fach bearbeiten">${ui("edit", 20)}</button>
+      <button class="icon-btn" id="del-subj" title="Fach löschen">${ui("trash", 20)}</button>
+    </div>
+    ${body}`;
+
+  $("#back").onclick = () => { S.screen = "home"; S.subjectId = null; render(); };
+  $("#edit-subj").onclick = () => editSubjectDialog(s);
+  $("#del-subj").onclick = () => deleteSubjectDialog(s);
+
+  if (ende) {
+    const sf = $("#set-finale"); if (sf) sf.onclick = () => overrideDialog("finale");
+    const rf = $("#rm-finale"); if (rf) rf.onclick = () => mut(d => d.subjects.forEach(x => { if (x.id === s.id) x.finaleOverride = null; }));
+  } else {
+    const wpS = $("#wp-slider"), opS = $("#op-slider");
+    wpS.oninput = () => { opS.value = 100 - wpS.value; $("#wp-lbl").textContent = `Schriftlich ${wpS.value}%`; $("#op-lbl").textContent = `Mündlich ${100 - wpS.value}%`; };
+    wpS.onchange = () => mut(d => d.subjects.forEach(x => { if (x.id === s.id) { if (half === "H1") x.writtenPercentH1 = wpS.value / 100; else x.writtenPercentH2 = wpS.value / 100; } }));
+    opS.oninput = () => { wpS.value = 100 - opS.value; $("#op-lbl").textContent = `Mündlich ${opS.value}%`; $("#wp-lbl").textContent = `Schriftlich ${100 - opS.value}%`; };
+    opS.onchange = () => mut(d => d.subjects.forEach(x => { if (x.id === s.id) { if (half === "H1") x.writtenPercentH1 = 1 - opS.value / 100; else x.writtenPercentH2 = 1 - opS.value / 100; } }));
+    const wS = $("#weight-slider");
+    wS.oninput = () => $("#weight-lbl").textContent = `Gewichtung: ${de(parseFloat(wS.value), 1)}x`;
+    wS.onchange = () => mut(d => d.subjects.forEach(x => { if (x.id === s.id) x.weight = parseFloat(wS.value); }));
+
+    app.querySelectorAll("[data-del-entry]").forEach(b => b.onclick = () => mut(d => d.entries = d.entries.filter(e => e.id !== b.dataset.delEntry)));
+    app.querySelectorAll("[data-edit-entry]").forEach(b => b.onclick = () => {
+      const e = d.entries.find(x => x.id === b.dataset.editEntry); if (!e) return;
+      dialog(`<h3>Note bearbeiten</h3>
+        <label class="field-label">Punkte (0..15)</label><input class="field" id="ev" value="${String(e.value).replace(".", ",")}">
+        <div class="actions"><button class="btn text" onclick="closeDialog()">Abbrechen</button><button class="btn" id="ev-ok">Speichern</button></div>`);
+      const ok = () => { const v = parsePoints($("#ev").value); if (v == null) return; mut(dd => dd.entries.forEach(x => { if (x.id === e.id) x.value = v; })); closeDialog(); };
+      $("#ev-ok").onclick = ok;
+    });
+    app.querySelectorAll("[data-entry-weight]").forEach(sl => {
+      const id = sl.dataset.entryWeight;
+      sl.oninput = () => { const p = parseInt(sl.value); sl.previousElementSibling.textContent = `${p}% / ${100 - p}%`; };
+      sl.onchange = () => mut(d => {
+        const target = d.entries.find(e => e.id === id); if (!target) return;
+        const sib = d.entries.find(e => e.id !== id && e.type === target.type && e.halfYear === target.halfYear && e.subjectId === target.subjectId);
+        const p = Math.min(1, Math.max(0, parseInt(sl.value) / 100));
+        d.entries.forEach(e => { if (e.id === id) e.weightPercent = p; else if (sib && e.id === sib.id) e.weightPercent = 1 - p; });
+      });
+    });
+
+    $("#add-entry").onclick = addEntryDialog;
+    const so = $("#set-ov"); if (so) so.onclick = () => overrideDialog("half");
+    const ro = $("#rm-ov"); if (ro) ro.onclick = () => mut(d => d.subjects.forEach(x => { if (x.id === s.id) { if (half === "H1") x.overrideH1 = null; else x.overrideH2 = null; } }));
+  }
+}
+
+function addEntryDialog() {
+  const d = currentData();
+  const half = S.half;
+  let type = "WRITTEN";
+  dialog(`<h3>Note hinzufügen</h3>
+    <div class="row"><button class="btn" id="t-w">Schriftlich</button><button class="btn outline" id="t-o">Mündlich</button></div>
+    <label class="field-label">Punkte (0..15)</label><input class="field" id="av" inputmode="decimal" autofocus>
+    <div class="actions"><button class="btn text" onclick="closeDialog()">Abbrechen</button><button class="btn" id="av-ok">Hinzufügen</button></div>`);
+  const paint = () => {
+    $("#t-w").className = type === "WRITTEN" ? "btn" : "btn outline";
+    $("#t-o").className = type === "ORAL" ? "btn" : "btn outline";
+    const count = d.entries.filter(e => e.subjectId === S.subjectId && e.type === type && e.halfYear === half).length;
+    $("#av-ok").textContent = count >= MAX_ENTRIES_PER_TYPE ? "Maximal 2" : "Hinzufügen";
+    $("#av-ok").disabled = count >= MAX_ENTRIES_PER_TYPE;
+  };
+  $("#t-w").onclick = () => { type = "WRITTEN"; paint(); };
+  $("#t-o").onclick = () => { type = "ORAL"; paint(); };
+  paint();
+  const ok = () => {
+    const v = parsePoints($("#av").value); if (v == null) return;
+    mut(dd => {
+      if (dd.entries.filter(e => e.subjectId === S.subjectId && e.type === type && e.halfYear === half).length >= MAX_ENTRIES_PER_TYPE) return;
+      dd.entries.push({ id: uid(), subjectId: S.subjectId, type, value: v, halfYear: half, timestamp: Date.now(), weightPercent: 0.5 });
+    });
+    closeDialog();
+  };
+  $("#av-ok").onclick = ok;
+}
+
+function overrideDialog(kind) {
+  const s = currentData().subjects.find(x => x.id === S.subjectId);
+  dialog(`<h3>Endnote setzen</h3>
+    <label class="field-label">Punkte (0..15)</label><input class="field" id="ov" inputmode="decimal" autofocus>
+    <div class="actions"><button class="btn text" onclick="closeDialog()">Abbrechen</button><button class="btn" id="ov-ok">Speichern</button></div>`);
+  const ok = () => {
+    const v = parsePoints($("#ov").value); if (v == null) return;
+    mut(d => d.subjects.forEach(x => {
+      if (x.id !== S.subjectId) return;
+      if (kind === "finale") x.finaleOverride = v;
+      else if (S.half === "H1") x.overrideH1 = v; else x.overrideH2 = v;
+    }));
+    closeDialog();
+  };
+  $("#ov-ok").onclick = ok;
+}
+
+/* ================= SETTINGS ================= */
+function renderSettings() {
+  app.innerHTML = `
+    <div class="row" style="padding:4px 2px">
+      <button class="icon-btn" id="back">${ui("back", 22)}</button>
+      <span class="title" style="font-size:22px">Einstellungen</span>
+    </div>
+    <div class="card" style="display:flex;flex-direction:column;gap:10px">
+      <div class="title" style="font-size:15px">Daten</div>
+      <button class="btn" id="exp">Exportieren</button>
+      <button class="btn" id="pdf">Als PDF exportieren</button>
+      <button class="btn" id="imp">Importieren</button>
+      <div class="small muted">Export/Import sind mit der Android-App kompatibel (JSON).</div>
+    </div>
+    <div class="card" style="display:flex;flex-direction:column;gap:10px">
+      <div class="title" style="font-size:15px">Untis</div>
+      <div class="small muted">Untis-Import und -Login sind nur in der Android-App verfügbar (CORS blockiert den Zugriff aus dem Browser). Die Web-Version nutzt dieselben Daten im Browser-Speicher.</div>
+      <a class="btn outline" style="text-align:center;text-decoration:none" href="https://github.com/gaker19sc/EinsKomma" target="_blank" rel="noopener">EinsKomma auf GitHub</a>
+    </div>
+    <div class="card" style="display:flex;flex-direction:column;gap:10px">
+      <div class="title" style="font-size:15px">Unterstützung</div>
+      <a class="btn outline" style="text-align:center;text-decoration:none" href="https://ko-fi.com/gaker19/" target="_blank" rel="noopener">Kauf mir einen Kaffee</a>
+    </div>`;
+  $("#back").onclick = () => { S.screen = "home"; render(); };
+  $("#exp").onclick = () => {
+    const blob = new Blob([JSON.stringify(currentData(), null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "noten-export.json";
+    a.click();
+    URL.revokeObjectURL(a.href);
+    toast("Exportiert");
+  };
+  $("#imp").onclick = () => $("#import-file").click();
+  $("#pdf").onclick = exportPdf;
+}
+
+$("#import-file").addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  file.text().then(text => {
+    let imported;
+    try { imported = JSON.parse(text); } catch { toast("Import fehlgeschlagen"); return; }
+    if (!imported || !Array.isArray(imported.subjects)) { toast("Import fehlgeschlagen"); return; }
+    mut(d => {
+      const bySubject = {};
+      for (const e of imported.entries || []) (bySubject[e.subjectId] ??= []).push(e);
+      for (const s of imported.subjects) {
+        const match = d.subjects.find(x => (s.untisSubjectId != null && x.untisSubjectId === s.untisSubjectId) || x.name.toLowerCase() === (s.name || "").toLowerCase());
+        const ents = bySubject[s.id] || [];
+        if (match) {
+          d.entries = d.entries.filter(x => x.subjectId !== match.id);
+          d.entries.push(...ents.map(x => ({ ...x, subjectId: match.id })));
+        } else {
+          d.subjects.push(normalizeSubject(s));
+          d.entries.push(...ents);
+        }
+      }
+      if (imported.config) d.config = imported.config;
+    });
+    const n = imported.entries ? imported.entries.length : 0;
+    toast(`Importiert: ${imported.subjects.length} Fächer, ${n} Noten`);
+  });
+});
+
+function exportPdf() {
+  const d = currentData();
+  const rows = d.subjects.map(s => {
+    const f = d.entries.filter(e => e.subjectId === s.id);
+    const h1 = GradeCalc.halfFinal(s, f, "H1"), h2 = GradeCalc.halfFinal(s, f, "H2"), fin = GradeCalc.yearFinal(s, f);
+    return `<tr><td>${esc(s.name)}</td><td>${esc(s.teacherName ?? "")}</td><td>${h1 != null ? GradeCalc.format(h1) : "-"}</td><td>${h2 != null ? GradeCalc.format(h2) : "-"}</td><td>${fin != null ? GradeCalc.format(fin) : "-"}</td></tr>`;
+  }).join("");
+  const overall = GradeCalc.overallAverage(d.subjects, d.entries, null);
+  $("#print-area").innerHTML = `
+    <h1>EinsKomma – Notenübersicht</h1>
+    <p>Jahrgang ${store.activeYear} · Stand: ${new Date().toLocaleDateString("de-DE")}${overall != null ? ` · Jahresschnitt: ${GradeCalc.formatOverall(overall)}` : ""}</p>
+    <table><tr><th>Fach</th><th>Lehrer</th><th>H1</th><th>H2</th><th>Endnote</th></tr>${rows}</table>`;
+  window.print();
+}
+
+/* ================= RENDER LOOP ================= */
+function render() {
+  closeAllDialogs();
+  closeYearMenu();
+  if (S.screen === "subject") renderSubject();
+  else if (S.screen === "settings") renderSettings();
+  else renderHome();
+}
+render();
+</script>
+</body>
+</html>

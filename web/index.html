@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EinsKomma</title>
+<meta name="description" content="EinsKomma: Notenapp für Android mit Untis-Import, Halbjahren, Jahrgangsstufen und Widget. Open Source.">
+<link rel="icon" type="image/png" href="favicon.png">
+<style>
+  :root {
+    --bg: #1c1b1f;
+    --surface: #232128;
+    --surface-high: #2e2b33;
+    --on-surface: #e6e1e6;
+    --on-surface-var: #cac4d0;
+    --primary: #d0bcff;
+    --on-primary: #381e72;
+    --outline: #4a4458;
+    --radius-card: 24px;
+    --radius-small: 14px;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--on-surface);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.55;
+  }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 32px 20px 64px; }
+
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 40px; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand img { width: 40px; height: 40px; }
+  .brand b { font-size: 20px; letter-spacing: .2px; }
+  .gh-link { color: var(--on-surface-var); text-decoration: none; font-size: 14px; border: 1px solid var(--outline); border-radius: 999px; padding: 8px 16px; }
+  .gh-link:hover { color: var(--on-surface); border-color: var(--on-surface-var); }
+
+  .hero { text-align: left; padding-bottom: 48px; }
+  .hero h1 { font-size: 44px; font-weight: 800; letter-spacing: -0.5px; }
+  .hero h1 span { color: var(--primary); }
+  .hero p.tagline { font-size: 18px; color: var(--on-surface-var); max-width: 560px; margin-top: 12px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; align-items: center; }
+  .btn {
+    display: inline-block; border-radius: 999px; padding: 14px 26px;
+    font-size: 15px; font-weight: 600; text-decoration: none; border: none; cursor: pointer;
+  }
+  .btn.primary { background: var(--primary); color: var(--on-primary); }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn.ghost { background: transparent; color: var(--on-surface); border: 1px solid var(--outline); }
+  .btn.ghost:hover { border-color: var(--on-surface-var); }
+  .hint { font-size: 13px; color: var(--on-surface-var); }
+
+  h2 { font-size: 24px; font-weight: 700; margin: 40px 0 16px; }
+  .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .card { background: var(--surface); border-radius: var(--radius-card); padding: 20px; }
+  .card h3 { font-size: 16px; font-weight: 700; margin-bottom: 6px; }
+  .card p { font-size: 14px; color: var(--on-surface-var); }
+
+  .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+  .shots figure { background: var(--surface-high); border-radius: var(--radius-card); padding: 10px; }
+  .shots img { width: 100%; border-radius: var(--radius-small); display: block; }
+  .shots figcaption { font-size: 13px; color: var(--on-surface-var); padding: 8px 4px 2px; }
+
+  footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--outline); font-size: 13px; color: var(--on-surface-var); display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  footer a { color: var(--primary); text-decoration: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand"><img src="favicon.png" alt="EinsKomma"></div>
+    <a class="gh-link" href="https://github.com/gaker19sc/EinsKomma">GitHub</a>
+  </header>
+
+  <section class="hero">
+    <h1>Eins<span>Komma</span></h1>
+    <p class="tagline">Deine Noten, endlich aufgeräumt. Untis-Import, Halbjahre, Jahrgangsstufen und ein Widget, das alles im Blick behält.</p>
+    <div class="actions">
+      <a class="btn primary" href="app/">Web-Version öffnen</a>
+      <a id="download" class="btn ghost" href="https://github.com/gaker19sc/EinsKomma/releases/download/v1.0.0/EinsKomma-1.0.0.apk">Android-APK herunterladen</a>
+      <span class="hint">Neueste Android-Version · Die Web-Version läuft direkt im Browser, Daten bleiben lokal.</span>
+    </div>
+  </section>
+
+  <h2>Was die App kann</h2>
+  <section class="features">
+    <div class="card"><h3>Untis-Import</h3><p>Fächer und Lehrer kommen automatisch aus Untis.</p></div>
+    <div class="card"><h3>Halbjahre und Ende</h3><p>Wechsel zwischen Halbjahr 1, Halbjahr 2 und dem Ende</p></div>
+    <div class="card"><h3>Mehrere Jahrgänge</h3><p>11, 12 und 13, Wechsel per Dropdown, eigene Daten pro Jahrgang.</p></div>
+    <div class="card"><h3>Noten und Gewichtungen</h3><p>Schriftlich und Mündlich getrennt, Gewichtung per Slider, Endnote pro Fach.</p></div>
+    <div class="card"><h3>Schnitt</h3><p>Punkte 0 bis 15, der Schnitt wird auch als Note angezeigt, exakt berechnet.</p></div>
+    <div class="card"><h3>Widget</h3><p>Dein Schnitt direkt auf deinem Home-Bildschirm; ein Tap öffnet die App.</p></div>
+    <div class="card"><h3>Web-Version</h3><p>Dieselbe App im Browser — Daten bleiben lokal im Browser-Speicher, Export/Import kompatibel mit Android.</p></div>
+  </section>
+
+  <h2>Ansichten</h2>
+  <section class="shots">
+    <figure><img src="screenshots/home.png" alt="Home-Screen"><figcaption>Home mit Fächern und Schnitt</figcaption></figure>
+    <figure><img src="screenshots/subject.png" alt="Fach-Detail"><figcaption>Fach mit Noten und Gewichtung</figcaption></figure>
+    <figure><img src="screenshots/ende.png" alt="Ende-Screen"><figcaption>Ende mit Endnoten</figcaption></figure>
+    <figure><img src="screenshots/years.png" alt="Jahrgang wechseln"><figcaption>Jahrgangsstufen wechseln</figcaption></figure>
+  </section>
+
+  <footer>
+    <span>Open Source auf <a href="https://github.com/gaker19sc/EinsKomma">GitHub</a></span>
+  </footer>
+</div>
+<script>
+  // Download-Button immer auf die aktuelleste Version setzen (GitHub-API), Fallback bleibt der statische Link.
+  fetch('https://api.github.com/repos/gaker19sc/EinsKomma/releases/latest')
+    .then(r => r.ok ? r.json() : Promise.reject())
+    .then(release => {
+      const apk = (release.assets || []).find(a => /\.apk$/i.test(a.name));
+      if (apk) document.getElementById('download').href = apk.browser_download_url;
+    })
+    .catch(() => {});
+</script>
+</body>
+</html>
