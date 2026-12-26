@@ -131,7 +131,7 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 8.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("EinsKomma", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("Jahrgang $activeYear", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Box {
                     IconButton(onClick = { yearMenuOpen = true }) { Icon(Icons.Default.ArrowDropDown, contentDescription = "Jahrgangsstufe wählen") }
                     DropdownMenu(expanded = yearMenuOpen, onDismissRequest = { yearMenuOpen = false }) {
@@ -178,13 +178,14 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
                 val half = when (page) { 0 -> HalfYear.H1; 1 -> HalfYear.H2; else -> null }
                 val pageEnde = half == null
                 val pageOverall = GradeCalc.overallAverage(data.subjects, data.entries, data.config, half)
-                val pageOverallColor = pageOverall?.let { gradeColor(it, dark) } ?: Color.Unspecified
+                val pageScale = GradeStore.scaleFor(activeYear)
+                val pageOverallColor = pageOverall?.let { gradeColor(it, dark, pageScale) } ?: Color.Unspecified
                 Column(modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Card(modifier = Modifier.fillMaxWidth().clickable { detailsHalf = half; showSchnittDetails = true }) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(if (pageEnde) "Jahresschnitt" else if (half == HalfYear.H1) "Halbjahr 1" else "Halbjahr 2", style = MaterialTheme.typography.titleMedium)
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(pageOverall?.let { GradeCalc.formatOverall(it) } ?: "-", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = pageOverallColor, modifier = Modifier.weight(1f))
+                            Text(pageOverall?.let { GradeCalc.formatOverallForScale(it, pageScale) } ?: "-", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = pageOverallColor, modifier = Modifier.weight(1f))
                         }
                     }
                 }
@@ -212,14 +213,14 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
                                 }
                                 val override = if (pageEnde) subject.finaleOverride else if (half == HalfYear.H1) subject.overrideH1 else subject.overrideH2
                                 val computed = if (pageEnde) GradeCalc.computedYear(subject, entries) else GradeCalc.computedHalf(subject, entries, half)
+                                val notes6 = subject.scale == Scale.NOTES_6
                                 Column(horizontalAlignment = Alignment.End) {
                                     val displayValue = override ?: final
-                                    val subjectColor = displayValue?.let { gradeColor(it, dark) } ?: Color.Unspecified
-                                    Text(displayValue?.let { GradeCalc.format(it, Scale.POINTS_15) } ?: "-", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = subjectColor)
-                                    if (override != null) {
-                                        computed?.let {
-                                            Text("(${GradeCalc.format(it, Scale.POINTS_15)})", style = MaterialTheme.typography.bodySmall)
-                                        }
+                                    val subjectColor = displayValue?.let { gradeColor(it, dark, subject.scale) } ?: Color.Unspecified
+                                    Text(displayValue?.let { GradeCalc.formatNote(it, subject.scale) } ?: "-", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = subjectColor)
+                                    val smallText = if (notes6) computed else if (override != null) computed else null
+                                    if (smallText != null) {
+                                        Text(if (notes6) "(${GradeCalc.formatNoteDecimal(smallText)})" else "(${GradeCalc.format(smallText, Scale.POINTS_15)})", style = MaterialTheme.typography.bodySmall)
                                     }
                                 }
                             }
@@ -317,16 +318,17 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
                         val final = if (dh == null) GradeCalc.yearFinal(s, entriesBySubject[s.id].orEmpty()) else GradeCalc.halfFinal(s, entriesBySubject[s.id].orEmpty(), dh)
                         if (final != null) {
                             val w = s.weight
+                            val sc = s.scale
                             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text(s.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                                Text("${GradeCalc.format(final, Scale.POINTS_15)} × ${GradeCalc.format(w, Scale.POINTS_15)} = ${GradeCalc.format(final * w, Scale.POINTS_15)}", style = MaterialTheme.typography.bodySmall)
+                                Text("${GradeCalc.formatNote(final, sc)} × ${GradeCalc.format(w, Scale.POINTS_15)} = ${GradeCalc.formatNote(final * w, sc)}", style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
                     Row(modifier = Modifier.fillMaxWidth()) {
                         Text("Gesamt", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                         val pageOverall = GradeCalc.overallAverage(data.subjects, data.entries, data.config, dh)
-                        Text(pageOverall?.let { GradeCalc.formatOverall(it) } ?: "-", style = MaterialTheme.typography.titleMedium)
+                        Text(pageOverall?.let { GradeCalc.formatOverallForScale(it, GradeStore.scaleFor(activeYear)) } ?: "-", style = MaterialTheme.typography.titleMedium)
                     }
                 }
             },

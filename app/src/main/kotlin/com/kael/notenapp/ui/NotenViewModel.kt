@@ -334,7 +334,7 @@ class NotenViewModel(private val context: Context) : ViewModel() {
     }
 
     fun addSubject(name: String, teacher: String?) {
-        mutate { it.subjects.add(Subject(UUID.randomUUID().toString(), name = name, teacherName = teacher?.takeIf { t -> t.isNotBlank() }, scale = Scale.POINTS_15)) }
+        mutate { it.subjects.add(Subject(UUID.randomUUID().toString(), name = name, teacherName = teacher?.takeIf { t -> t.isNotBlank() }, scale = GradeStore.scaleFor(activeYear))) }
     }
 
     fun updateSubject(subjectId: String, name: String, teacher: String?) {

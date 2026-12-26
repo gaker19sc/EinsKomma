@@ -49,9 +49,9 @@ object PdfExport {
             val end = GradeCalc.yearFinal(s, entries)
             canvas.drawText(clip(s.name, 180f, body), 48f, y, body)
             s.teacherName?.let { canvas.drawText(clip(it, 150f, small), 240f, y, small) }
-            h1?.let { canvas.drawText(GradeCalc.format(it, Scale.POINTS_15), 400f, y, body) }
-            h2?.let { canvas.drawText(GradeCalc.format(it, Scale.POINTS_15), 450f, y, body) }
-            end?.let { canvas.drawText(GradeCalc.format(it, Scale.POINTS_15), 500f, y, body) }
+            h1?.let { canvas.drawText(GradeCalc.formatNote(it, s.scale), 400f, y, body) }
+            h2?.let { canvas.drawText(GradeCalc.formatNote(it, s.scale), 450f, y, body) }
+            end?.let { canvas.drawText(GradeCalc.formatNote(it, s.scale), 500f, y, body) }
             y += 16f
             if (y > 790f) break
         }
@@ -61,9 +61,10 @@ object PdfExport {
         val h1All = GradeCalc.overallAverage(data.subjects, data.entries, data.config, HalfYear.H1)
         val h2All = GradeCalc.overallAverage(data.subjects, data.entries, data.config, HalfYear.H2)
         val yearAll = GradeCalc.overallAverage(data.subjects, data.entries, data.config, null)
-        canvas.drawText("Schnitt H1", 48f, y + 8f, head); h1All?.let { canvas.drawText(GradeCalc.formatOverall(it), 48f, y + 24f, body) }
-        canvas.drawText("Schnitt H2", 200f, y + 8f, head); h2All?.let { canvas.drawText(GradeCalc.formatOverall(it), 200f, y + 24f, body) }
-        canvas.drawText("Jahresschnitt", 360f, y + 8f, head); yearAll?.let { canvas.drawText(GradeCalc.formatOverall(it), 360f, y + 24f, body) }
+        val overallScale = data.config.defaultScale
+        canvas.drawText("Schnitt H1", 48f, y + 8f, head); h1All?.let { canvas.drawText(GradeCalc.formatOverallForScale(it, overallScale), 48f, y + 24f, body) }
+        canvas.drawText("Schnitt H2", 200f, y + 8f, head); h2All?.let { canvas.drawText(GradeCalc.formatOverallForScale(it, overallScale), 200f, y + 24f, body) }
+        canvas.drawText("Jahresschnitt", 360f, y + 8f, head); yearAll?.let { canvas.drawText(GradeCalc.formatOverallForScale(it, overallScale), 360f, y + 24f, body) }
 
         doc.finishPage(pdfPage)
         val out = File.createTempFile("noten", ".pdf", context.cacheDir)

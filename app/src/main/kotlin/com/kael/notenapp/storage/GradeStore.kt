@@ -5,6 +5,7 @@ import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonElement
 import com.kael.notenapp.model.AppData
+import com.kael.notenapp.model.Scale
 import java.io.File
 
 /**
@@ -17,7 +18,10 @@ object GradeStore {
     private val gson: Gson = GsonBuilder().create()
 
     const val DEFAULT_YEAR = 13
-    val YEARS = listOf(11, 12, 13)
+    val YEARS = listOf(5, 6, 7, 8, 9, 10, 11, 12, 13)
+
+    /** Years 5-10 use the 1-6 note system, years 11-13 the 0-15 points system. */
+    fun scaleFor(year: Int): Scale = if (year <= 10) Scale.NOTES_6 else Scale.POINTS_15
 
     private fun file(context: Context): File = File(context.filesDir, "noten.json")
 
@@ -61,6 +65,11 @@ object GradeStore {
         migrateOverrides(data, element)
         migrateWrittenPercent(data, element)
         migrateEntryWeights(data, element)
+        if (year <= 10) {
+            val scale = scaleFor(year)
+            data.subjects.replaceAll { it.copy(scale = scale) }
+            data.config = data.config.copy(defaultScale = scale)
+        }
         return data
     }
 

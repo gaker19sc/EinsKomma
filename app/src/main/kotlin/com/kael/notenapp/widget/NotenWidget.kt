@@ -43,11 +43,12 @@ import kotlinx.coroutines.launch
  */
 class NotenWidget(private val year: Int = GradeStore.DEFAULT_YEAR) : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val year0 = year
         val data = GradeStore.loadYear(context, year)
         val h1 = GradeCalc.overallAverage(data.subjects, data.entries, data.config, HalfYear.H1)
         val h2 = GradeCalc.overallAverage(data.subjects, data.entries, data.config, HalfYear.H2)
         val year = GradeCalc.overallAverage(data.subjects, data.entries, data.config, null)
-        provideContent { WidgetCard(h1, h2, year) }
+        provideContent { WidgetCard(h1, h2, year, GradeStore.scaleFor(year0)) }
     }
 }
 
@@ -55,7 +56,7 @@ private val labelColor = ColorProvider(Color(0xFF9E9E9E))
 private val valueColor = ColorProvider(Color(0xFFF2F2F2))
 
 @Composable
-private fun WidgetCard(h1: Double?, h2: Double?, year: Double?) {
+private fun WidgetCard(h1: Double?, h2: Double?, year: Double?, scale: Scale) {
     val valueStyle = TextStyle(color = valueColor, fontWeight = FontWeight.Bold, fontSize = TextUnit(16f, TextUnitType.Sp), textAlign = TextAlign.Center)
     val labelStyle = TextStyle(color = labelColor, fontSize = TextUnit(11f, TextUnitType.Sp), textAlign = TextAlign.Center)
     val ctx = LocalContext.current
@@ -73,17 +74,17 @@ private fun WidgetCard(h1: Double?, h2: Double?, year: Double?) {
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        WidgetCell("H1", h1, valueStyle, labelStyle, GlanceModifier.defaultWeight())
-        WidgetCell("H2", h2, valueStyle, labelStyle, GlanceModifier.defaultWeight())
-        WidgetCell("Ende", year, valueStyle, labelStyle, GlanceModifier.defaultWeight())
+        WidgetCell("H1", h1, valueStyle, labelStyle, scale, GlanceModifier.defaultWeight())
+        WidgetCell("H2", h2, valueStyle, labelStyle, scale, GlanceModifier.defaultWeight())
+        WidgetCell("Ende", year, valueStyle, labelStyle, scale, GlanceModifier.defaultWeight())
     }
 }
 
 @Composable
-private fun WidgetCell(labelText: String, value: Double?, valueStyle: TextStyle, labelStyle: TextStyle, modifier: GlanceModifier) {
+private fun WidgetCell(labelText: String, value: Double?, valueStyle: TextStyle, labelStyle: TextStyle, scale: Scale, modifier: GlanceModifier) {
     Column(modifier = modifier) {
         Text(labelText, style = labelStyle)
-        Text(value?.let { GradeCalc.format(it, Scale.POINTS_15) } ?: "-", style = valueStyle)
+        Text(value?.let { GradeCalc.formatNote(it, scale) } ?: "-", style = valueStyle)
     }
 }
 
@@ -91,7 +92,7 @@ object WidgetUpdater {
     fun updateAll(context: Context) {
         CoroutineScope(Dispatchers.Main.immediate).launch {
             val manager = GlanceAppWidgetManager(context)
-            for (widget in listOf(NotenWidget(11), NotenWidget(12), NotenWidget(13))) {
+            for (widget in GradeStore.YEARS.map { NotenWidget(it) }) {
                 manager.getGlanceIds(widget.javaClass).forEach { id ->
                     runCatching { widget.update(context, id) }
                 }

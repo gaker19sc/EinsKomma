@@ -260,15 +260,21 @@ const GradeCalc = {
   },
   format(v) { return de(v, 1); },
   formatOverall(p) { return `${de(p, 1)} (${de((17 - p) / 3, 2)})`; },
+  NOTES6_STEPS: (() => { const a = []; for (let n = 1; n <= 5; n++) { a.push([n - 1 / 3, `${n}+`]); a.push([n, `${n}`]); a.push([n + 1 / 3, `${n}-`]); } a.push([6, "6"]); return a; })(),
+  noteLabel(v) { let best = this.NOTES6_STEPS[0], d = Infinity; for (const st of this.NOTES6_STEPS) { const dd = Math.abs(st[0] - v); if (dd < d) { d = dd; best = st; } } return best[1]; },
+  formatNoteDecimal(v) { const r2 = Math.round(v * 100) / 100, r1 = Math.round(v * 10) / 10; return Math.abs(r2 - r1) < 1e-9 ? de(r1, 1) : de(r2, 2); },
+  formatNote(v, scale) { return scale === "NOTES_6" ? this.noteLabel(v) : de(v, 1); },
+  formatSubjectFinal(v, scale) { return scale === "NOTES_6" ? `${this.noteLabel(v)} (${this.formatNoteDecimal(v)})` : this.formatOverall(v); },
+  formatOverallForScale(v, scale) { return scale === "NOTES_6" ? this.formatNoteDecimal(v) : this.formatOverall(v); },
 };
 function de(x, digits) { return x.toFixed(digits).replace(".", ","); }
 
-function gradeColor(v) {
+function gradeColor(v, scale) {
   const dark = !window.matchMedia("(prefers-color-scheme: light)").matches;
   const pal = dark
     ? [[0xef,0x9a,0x9a],[0xff,0xe0,0x82],[0xa5,0xd6,0xa7]]
     : [[0xc6,0x28,0x28],[0xf9,0xa8,0x25],[0x2e,0x7d,0x32]];
-  let t = Math.min(1, Math.max(0, (v - 1) / 14));
+  let t = scale === "NOTES_6" ? Math.min(1, Math.max(0, (6 - v) / 5)) : Math.min(1, Math.max(0, (v - 1) / 14));
   let a, b, f;
   if (t < 0.5) { a = pal[0]; b = pal[1]; f = t * 2; } else { a = pal[1]; b = pal[2]; f = (t - 0.5) * 2; }
   const c = a.map((x, i) => Math.round(x + (b[i] - x) * f));
@@ -277,7 +283,8 @@ function gradeColor(v) {
 
 /* ---------- Storage (same JSON shape as Android noten.json) ---------- */
 const STORAGE_KEY = "***";
-const YEARS = [11, 12, 13];
+const YEARS = [5, 6, 7, 8, 9, 10, 11, 12, 13];
+function scaleFor(year) { return year <= 10 ? "NOTES_6" : "POINTS_15"; }
 const DEFAULT_YEAR = 13;
 const MAX_ENTRIES_PER_TYPE = 2;
 
@@ -473,7 +480,9 @@ function openLogin(mode, mail) {
 let store = loadStore();
 function currentData() {
   if (!store.years[store.activeYear]) store.years[store.activeYear] = defaultAppData();
-  return migrate(store.years[store.activeYear]);
+  const d = migrate(store.years[store.activeYear]);
+  if (store.activeYear <= 10) { d.config.defaultScale = "NOTES_6"; d.subjects.forEach(s => s.scale = "NOTES_6"); }
+  return d;
 }
 function saveCurrent(data) { store.years[store.activeYear] = data; persist(); }
 function mut(fn) { const d = currentData(); fn(d); saveCurrent(d); render(); if (sbUser) { store.syncMeta = { ...(store.syncMeta||{}), localUpdatedAt: Date.now() }; schedulePush(); } }
@@ -508,6 +517,10 @@ function parsePoints(str) {
   return Number.isFinite(v) && v >= 0 && v <= 15 ? v : null;
 }
 
+function notesPickerHtml(selected) {
+  return `<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">${GradeCalc.NOTES6_STEPS.map((st, i) => `<button class="${selected != null && Math.abs(selected - st[0]) < 1e-6 ? "btn" : "btn outline"} note-chip" data-step="${i}">${st[1]}</button>`).join("")}</div>`;
+}
+
 /* ================= HOME ================= */
 function renderHome() {
   const d = currentData();
@@ -515,11 +528,11 @@ function renderHome() {
   const half = S.half; // "H1" | "H2" | null (Ende)
   const showEnde = half === null;
   const overall = GradeCalc.overallAverage(subjects, d.entries, half);
-
+  const pageScale = scaleFor(store.activeYear);
 
   app.innerHTML = `
     <div class="header">
-      <span class="brand">EinsKomma</span>
+      <span class="brand">Jahrgang ${store.activeYear}</span>
       <button class="icon-btn" id="year-btn" title="Jahrgangsstufe wählen">${ui("chevron", 22)}</button>
       <span class="grow"></span>
       <button class="icon-btn" id="settings-btn" title="Einstellungen">${ui("gear", 22)}</button>
@@ -528,7 +541,7 @@ function renderHome() {
       <div class="slide" style="display:flex;flex-direction:column;gap:10px;flex:1">
         <div class="card" id="schnitt-card" style="cursor:pointer">
           <div class="title" style="font-size:15px">${showEnde ? "Jahresschnitt" : half === "H1" ? "Halbjahr 1" : "Halbjahr 2"}</div>
-          <div class="display" style="color:${overall != null ? gradeColor(overall) : "var(--on-var)"}">${overall != null ? GradeCalc.formatOverall(overall) : "-"}</div>
+          <div class="display" style="color:${overall != null ? gradeColor(overall, pageScale) : "var(--on-var)"}">${overall != null ? GradeCalc.formatOverallForScale(overall, pageScale) : "-"}</div>
         </div>
         ${subjects.map(s => {
           const f = d.entries.filter(e => e.subjectId === s.id);
@@ -538,7 +551,7 @@ function renderHome() {
           return `<div class="card subject-card" data-subject="${s.id}">
             <div class="icon">${svg(effectiveIconId(s), 32)}</div>
             <div class="names"><div class="title" style="font-size:15px">${esc(s.name)}</div>${s.teacherName ? `<div class="small muted">${esc(s.teacherName)}</div>` : ""}</div>
-            <div class="val" style="color:${val != null ? gradeColor(val) : "var(--on-var)"}">${val != null ? GradeCalc.format(val) : "-"}${ov != null && comp != null ? `<span class="calc">(${GradeCalc.format(comp)})</span>` : ""}</div>
+            <div class="val" style="color:${val != null ? gradeColor(val, s.scale) : "var(--on-var)"}">${val != null ? GradeCalc.formatNote(val, s.scale) : "-"}${(s.scale === "NOTES_6" ? comp != null : ov != null && comp != null) ? `<span class="calc">(${s.scale === "NOTES_6" ? GradeCalc.formatNoteDecimal(comp) : GradeCalc.format(comp)})</span>` : ""}</div>
           </div>`;
         }).join("")}
         ${subjects.length === 0 ? `<div class="card small muted" style="text-align:center">Noch keine Fächer. Tippe auf +, um ein Fach hinzuzufügen.<br>Untis-Import gibt es in der Android-App.</div>` : ""}
@@ -634,12 +647,12 @@ function schnittDetails(half) {
     const val = half == null ? GradeCalc.yearFinal(s, f) : GradeCalc.halfFinal(s, f, half);
     if (val == null) return "";
     const w = s.weight ?? 1;
-    return `<div class="row small"><span class="grow">${esc(s.name)}</span><span class="muted">${GradeCalc.format(val)} × ${de(w, 1)} = ${de(val * w, 1)}</span></div>`;
+    return `<div class="row small"><span class="grow">${esc(s.name)}</span><span class="muted">${GradeCalc.formatNote(val, s.scale)} × ${de(w, 1)} = ${GradeCalc.formatNote(val * w, s.scale)}</span></div>`;
   }).join("");
   const overall = GradeCalc.overallAverage(d.subjects, d.entries, half);
   const title = half == null ? "Jahresschnitt-Details" : half === "H1" ? "Halbjahr 1 Details" : "Halbjahr 2 Details";
   dialog(`<h3>${title}</h3>${rows || '<div class="small muted">Noch keine Noten.</div>'}
-    <div class="row" style="margin-top:8px"><span class="grow title">Gesamt</span><span class="title" style="color:${overall != null ? gradeColor(overall) : ""}">${overall != null ? GradeCalc.formatOverall(overall) : "-"}</span></div>
+    <div class="row" style="margin-top:8px"><span class="grow title">Gesamt</span><span class="title" style="color:${overall != null ? gradeColor(overall, scaleFor(store.activeYear)) : ""}">${overall != null ? GradeCalc.formatOverallForScale(overall, scaleFor(store.activeYear)) : "-"}</span></div>
     <div class="actions"><button class="btn text" onclick="closeDialog()">Schließen</button></div>`);
 }
 
@@ -653,7 +666,7 @@ function addSubjectDialog() {
     const name = $("#d-name").value.trim();
     if (!name) return;
     const teacher = $("#d-teacher").value.trim();
-    mut(d => d.subjects.push({ id: uid(), name, teacherName: teacher || null, scale: "POINTS_15", examSlot: "NONE", writtenPercentH1: 0.4, writtenPercentH2: 0.4, weight: 1, overrideH1: null, overrideH2: null, finaleOverride: null, iconId: null, untisSubjectId: null }));
+    mut(d => d.subjects.push({ id: uid(), name, teacherName: teacher || null, scale: scaleFor(store.activeYear), examSlot: "NONE", writtenPercentH1: 0.4, writtenPercentH2: 0.4, weight: 1, overrideH1: null, overrideH2: null, finaleOverride: null, iconId: null, untisSubjectId: null }));
     closeDialog();
   };
   $("#d-ok").onclick = ok;
@@ -717,8 +730,8 @@ function renderSubject() {
     const comp = GradeCalc.computedYear(s, entries);
     body = `
       <div class="card"><div class="title" style="font-size:15px">Endnote</div>
-        <div class="row"><div class="display grow" style="color:${fin != null ? gradeColor(fin) : "var(--on-var)"}">${fin != null ? GradeCalc.format(fin) : "-"}</div>
-        ${s.finaleOverride != null && comp != null ? `<span class="small muted">(${GradeCalc.format(comp)})</span>` : ""}</div></div>
+        <div class="row"><div class="display grow" style="color:${fin != null ? gradeColor(fin, s.scale) : "var(--on-var)"}">${fin != null ? GradeCalc.formatNote(fin, s.scale) : "-"}</div>
+        ${(s.scale === "NOTES_6" || s.finaleOverride != null) && comp != null ? `<span class="small muted">(${s.scale === "NOTES_6" ? GradeCalc.formatNoteDecimal(comp) : GradeCalc.format(comp)})</span>` : ""}</div></div>
       <div class="row">${s.finaleOverride == null
         ? `<button class="btn outline" id="set-finale">Endnote setzen</button>`
         : `<button class="btn outline" id="rm-finale">Endnote entfernen</button>`}</div>`;
@@ -737,15 +750,15 @@ function renderSubject() {
         weightRow = `<div class="slider-row small"><span class="lbl muted">${pct}% / ${100 - pct}%</span><input type="range" min="0" max="100" step="5" value="${pct}" data-entry-weight="${list[0].id}"></div>`;
       }
       return `<div class="card"><div class="title small" style="margin-bottom:6px">${type === "WRITTEN" ? "Schriftlich" : "Mündlich"}</div>
-        ${list.map(e => `<div class="entry-row"><span class="val">${GradeCalc.format(e.value)}</span>
+        ${list.map(e => `<div class="entry-row"><span class="val">${GradeCalc.formatNote(e.value, s.scale)}</span>
           <button class="icon-btn" data-edit-entry="${e.id}" title="Note bearbeiten">${ui("edit", 18)}</button>
           <button class="icon-btn" data-del-entry="${e.id}" title="Löschen">${ui("trash", 18)}</button></div>`).join("")}
         ${weightRow}</div>`;
     }).join("");
     body = `
       <div class="card"><div class="title" style="font-size:15px">Endnote ${half === "H1" ? "Halbjahr 1" : "Halbjahr 2"}</div>
-        <div class="row"><div class="display grow" style="color:${fin != null ? gradeColor(fin) : "var(--on-var)"}">${fin != null ? GradeCalc.format(fin) : "-"}</div>
-        ${ov != null && comp != null ? `<span class="small muted">(${GradeCalc.format(comp)})</span>` : ""}</div></div>
+        <div class="row"><div class="display grow" style="color:${fin != null ? gradeColor(fin, s.scale) : "var(--on-var)"}">${fin != null ? GradeCalc.formatNote(fin, s.scale) : "-"}</div>
+        ${(s.scale === "NOTES_6" || ov != null) && comp != null ? `<span class="small muted">(${s.scale === "NOTES_6" ? GradeCalc.formatNoteDecimal(comp) : GradeCalc.format(comp)})</span>` : ""}</div></div>
       <div class="card" style="display:flex;flex-direction:column;gap:10px">
         <div class="title" style="font-size:15px">Gewichtung ${half === "H1" ? "Halbjahr 1" : "Halbjahr 2"}</div>
         <div class="slider-row"><span class="lbl" id="wp-lbl">Schriftlich ${wInt}%</span><input type="range" id="wp-slider" min="0" max="100" step="5" value="${wInt}"></div>
@@ -794,11 +807,19 @@ function renderSubject() {
     app.querySelectorAll("[data-del-entry]").forEach(b => b.onclick = () => mut(d => d.entries = d.entries.filter(e => e.id !== b.dataset.delEntry)));
     app.querySelectorAll("[data-edit-entry]").forEach(b => b.onclick = () => {
       const e = d.entries.find(x => x.id === b.dataset.editEntry); if (!e) return;
+      if (s.scale === "NOTES_6") {
+        let sel = null;
+        const paint = () => { $("#ev-wrap").innerHTML = notesPickerHtml(sel); $("#ev-wrap").querySelectorAll(".note-chip").forEach(c => c.onclick = () => { sel = GradeCalc.NOTES6_STEPS[parseInt(c.dataset.step)][0]; paint(); }); $("#ev-ok").disabled = sel == null; };
+        dialog(`<h3>Note bearbeiten</h3><div id="ev-wrap"></div><div class="actions"><button class="btn text" onclick="closeDialog()">Abbrechen</button><button class="btn" id="ev-ok">Speichern</button></div>`);
+        paint();
+        $("#ev-ok").onclick = () => { if (sel == null) return; mut(dd => dd.entries.forEach(x => { if (x.id === e.id) x.value = sel; })); closeDialog(); };
+      } else {
       dialog(`<h3>Note bearbeiten</h3>
         <label class="field-label">Punkte (0..15)</label><input class="field" id="ev" value="${String(e.value).replace(".", ",")}">
         <div class="actions"><button class="btn text" onclick="closeDialog()">Abbrechen</button><button class="btn" id="ev-ok">Speichern</button></div>`);
       const ok = () => { const v = parsePoints($("#ev").value); if (v == null) return; mut(dd => dd.entries.forEach(x => { if (x.id === e.id) x.value = v; })); closeDialog(); };
       $("#ev-ok").onclick = ok;
+      }
     });
     app.querySelectorAll("[data-entry-weight]").forEach(sl => {
       const id = sl.dataset.entryWeight;
@@ -820,23 +841,27 @@ function renderSubject() {
 function addEntryDialog() {
   const d = currentData();
   const half = S.half;
+  const s = d.subjects.find(x => x.id === S.subjectId);
+  const notes6 = s && s.scale === "NOTES_6";
   let type = "WRITTEN";
+  let sel = null;
   dialog(`<h3>Note hinzufügen</h3>
     <div class="row"><button class="btn" id="t-w">Schriftlich</button><button class="btn outline" id="t-o">Mündlich</button></div>
-    <label class="field-label">Punkte (0..15)</label><input class="field" id="av" inputmode="decimal" autofocus>
+    ${notes6 ? `<div id="av-wrap"></div>` : `<label class="field-label">Punkte (0..15)</label><input class="field" id="av" inputmode="decimal" autofocus>`}
     <div class="actions"><button class="btn text" onclick="closeDialog()">Abbrechen</button><button class="btn" id="av-ok">Hinzufügen</button></div>`);
   const paint = () => {
     $("#t-w").className = type === "WRITTEN" ? "btn" : "btn outline";
     $("#t-o").className = type === "ORAL" ? "btn" : "btn outline";
     const count = d.entries.filter(e => e.subjectId === S.subjectId && e.type === type && e.halfYear === half).length;
     $("#av-ok").textContent = count >= MAX_ENTRIES_PER_TYPE ? "Maximal 2" : "Hinzufügen";
-    $("#av-ok").disabled = count >= MAX_ENTRIES_PER_TYPE;
+    $("#av-ok").disabled = count >= MAX_ENTRIES_PER_TYPE || (notes6 && sel == null);
+    if (notes6) { $("#av-wrap").innerHTML = notesPickerHtml(sel); $("#av-wrap").querySelectorAll(".note-chip").forEach(c => c.onclick = () => { sel = GradeCalc.NOTES6_STEPS[parseInt(c.dataset.step)][0]; paint(); }); }
   };
   $("#t-w").onclick = () => { type = "WRITTEN"; paint(); };
   $("#t-o").onclick = () => { type = "ORAL"; paint(); };
   paint();
   const ok = () => {
-    const v = parsePoints($("#av").value); if (v == null) return;
+    const v = notes6 ? sel : parsePoints($("#av").value); if (v == null) return;
     mut(dd => {
       if (dd.entries.filter(e => e.subjectId === S.subjectId && e.type === type && e.halfYear === half).length >= MAX_ENTRIES_PER_TYPE) return;
       dd.entries.push({ id: uid(), subjectId: S.subjectId, type, value: v, halfYear: half, timestamp: Date.now(), weightPercent: 0.5 });
@@ -848,11 +873,20 @@ function addEntryDialog() {
 
 function overrideDialog(kind) {
   const s = currentData().subjects.find(x => x.id === S.subjectId);
+  const notes6 = s && s.scale === "NOTES_6";
+  let sel = null;
   dialog(`<h3>Endnote setzen</h3>
-    <label class="field-label">Punkte (0..15)</label><input class="field" id="ov" inputmode="decimal" autofocus>
+    ${notes6 ? `<div id="ov-wrap"></div>` : `<label class="field-label">Punkte (0..15)</label><input class="field" id="ov" inputmode="decimal" autofocus>`}
     <div class="actions"><button class="btn text" onclick="closeDialog()">Abbrechen</button><button class="btn" id="ov-ok">Speichern</button></div>`);
+  const paint = () => {
+    if (!notes6) return;
+    $("#ov-wrap").innerHTML = notesPickerHtml(sel);
+    $("#ov-wrap").querySelectorAll(".note-chip").forEach(c => c.onclick = () => { sel = GradeCalc.NOTES6_STEPS[parseInt(c.dataset.step)][0]; paint(); });
+    $("#ov-ok").disabled = sel == null;
+  };
+  paint();
   const ok = () => {
-    const v = parsePoints($("#ov").value); if (v == null) return;
+    const v = notes6 ? sel : parsePoints($("#ov").value); if (v == null) return;
     mut(d => d.subjects.forEach(x => {
       if (x.id !== S.subjectId) return;
       if (kind === "finale") x.finaleOverride = v;
@@ -868,7 +902,7 @@ function renderSettings() {
   app.innerHTML = `
     <div class="row" style="padding:4px 2px">
       <button class="icon-btn" id="back">${ui("back", 22)}</button>
-      <span class="title" style="font-size:22px">Einstellungen</span><span style="margin-left:auto;font-size:11px;color:var(--muted)">v1.0.4</span>
+      <span class="title" style="font-size:22px">Einstellungen</span><span style="margin-left:auto;font-size:11px;color:var(--muted)">v1.0.7</span>
     </div>
     <div class="card" style="display:flex;flex-direction:column;gap:10px">
       <div class="title" style="font-size:15px">Konto & Sync (Cloud)</div>
@@ -940,12 +974,12 @@ function exportPdf() {
   const rows = d.subjects.map(s => {
     const f = d.entries.filter(e => e.subjectId === s.id);
     const h1 = GradeCalc.halfFinal(s, f, "H1"), h2 = GradeCalc.halfFinal(s, f, "H2"), fin = GradeCalc.yearFinal(s, f);
-    return `<tr><td>${esc(s.name)}</td><td>${esc(s.teacherName ?? "")}</td><td>${h1 != null ? GradeCalc.format(h1) : "-"}</td><td>${h2 != null ? GradeCalc.format(h2) : "-"}</td><td>${fin != null ? GradeCalc.format(fin) : "-"}</td></tr>`;
+    return `<tr><td>${esc(s.name)}</td><td>${esc(s.teacherName ?? "")}</td><td>${h1 != null ? GradeCalc.formatNote(h1, s.scale) : "-"}</td><td>${h2 != null ? GradeCalc.formatNote(h2, s.scale) : "-"}</td><td>${fin != null ? GradeCalc.formatNote(fin, s.scale) : "-"}</td></tr>`;
   }).join("");
   const overall = GradeCalc.overallAverage(d.subjects, d.entries, null);
   $("#print-area").innerHTML = `
     <h1>EinsKomma – Notenübersicht</h1>
-    <p>Jahrgang ${store.activeYear} · Stand: ${new Date().toLocaleDateString("de-DE")}${overall != null ? ` · Jahresschnitt: ${GradeCalc.formatOverall(overall)}` : ""}</p>
+    <p>Jahrgang ${store.activeYear} · Stand: ${new Date().toLocaleDateString("de-DE")}${overall != null ? ` · Jahresschnitt: ${GradeCalc.formatOverallForScale(overall, d.config.defaultScale ?? scaleFor(store.activeYear))}` : ""}</p>
     <table><tr><th>Fach</th><th>Lehrer</th><th>H1</th><th>H2</th><th>Endnote</th></tr>${rows}</table>`;
   window.print();
 }

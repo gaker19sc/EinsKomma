@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -61,21 +63,22 @@ fun SubjectDetailScreen(vm: NotenViewModel, subjectId: String, entryHalf: HalfYe
     val entries = data.entries.filter { e -> e.subjectId == subjectId }
     val dark = isSystemInDarkTheme()
     val ende = entryHalf == null
+    val notes6 = subject.scale == Scale.NOTES_6
 
     var showAddEntryDialog by remember { mutableStateOf(false) }
     var entryType by remember { mutableStateOf(GradeType.WRITTEN) }
-    var entryValue by remember { mutableStateOf("") }
+    var entryValue by remember { mutableStateOf<Double?>(null) }
     var showOverrideDialog by remember { mutableStateOf(false) }
-    var overrideValue by remember { mutableStateOf("") }
+    var overrideValue by remember { mutableStateOf<Double?>(null) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showFinaleDialog by remember { mutableStateOf(false) }
-    var finaleValue by remember { mutableStateOf("") }
+    var finaleValue by remember { mutableStateOf<Double?>(null) }
     var showEditSubjectDialog by remember { mutableStateOf(false) }
     var editName by remember { mutableStateOf("") }
     var editTeacher by remember { mutableStateOf("") }
     var editIconId by remember { mutableStateOf<String?>(null) }
     var editEntryId by remember { mutableStateOf<String?>(null) }
-    var editEntryValue by remember { mutableStateOf("") }
+    var editEntryValue by remember { mutableStateOf<Double?>(null) }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -106,16 +109,16 @@ fun SubjectDetailScreen(vm: NotenViewModel, subjectId: String, entryHalf: HalfYe
                         Text("Endnote", style = MaterialTheme.typography.titleMedium)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             val finalColor = final?.let { gradeColor(it, dark) } ?: Color.Unspecified
-                            Text(final?.let { GradeCalc.format(it, Scale.POINTS_15) } ?: "-", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = finalColor)
-                            if (subject.finaleOverride != null) {
-                                computed?.let { Text(" (${GradeCalc.format(it, Scale.POINTS_15)})", style = MaterialTheme.typography.bodySmall) }
+                            Text(final?.let { GradeCalc.formatNote(it, subject.scale) } ?: "-", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = finalColor)
+                            if (notes6 || subject.finaleOverride != null) {
+                                computed?.let { Text(" (${GradeCalc.format(it, subject.scale)})", style = MaterialTheme.typography.bodySmall) }
                             }
                         }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (subject.finaleOverride == null) {
-                        OutlinedButton(onClick = { finaleValue = ""; showFinaleDialog = true }) { Text("Endnote setzen") }
+                        OutlinedButton(onClick = { finaleValue = null; showFinaleDialog = true }) { Text("Endnote setzen") }
                     } else {
                         OutlinedButton(onClick = { vm.setFinaleOverride(subjectId, null) }) { Text("Endnote entfernen") }
                     }
@@ -129,10 +132,10 @@ fun SubjectDetailScreen(vm: NotenViewModel, subjectId: String, entryHalf: HalfYe
                         Text(if (half == HalfYear.H1) "Endnote Halbjahr 1" else "Endnote Halbjahr 2", style = MaterialTheme.typography.titleMedium)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             val finalColor = final?.let { gradeColor(it, dark) } ?: Color.Unspecified
-                            Text(final?.let { GradeCalc.format(it, Scale.POINTS_15) } ?: "-", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = finalColor)
-                            if (currentOverride != null) {
+                            Text(final?.let { GradeCalc.formatNote(it, subject.scale) } ?: "-", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = finalColor)
+                            if (notes6 || currentOverride != null) {
                                 GradeCalc.computedHalf(subject, entries, half)?.let {
-                                    Text(" (${GradeCalc.format(it, Scale.POINTS_15)})", style = MaterialTheme.typography.bodySmall)
+                                    Text(" (${GradeCalc.format(it, subject.scale)})", style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
@@ -189,8 +192,8 @@ fun SubjectDetailScreen(vm: NotenViewModel, subjectId: String, entryHalf: HalfYe
                             Text(if (type == GradeType.WRITTEN) "Schriftlich" else "Mündlich", style = MaterialTheme.typography.titleSmall)
                             for (e in typeEntries) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(GradeCalc.format(e.value, Scale.POINTS_15), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                                    IconButton(onClick = { editEntryId = e.id; editEntryValue = e.value.toString().replace('.', ','); }) { Icon(Icons.Default.Edit, contentDescription = "Note bearbeiten") }
+                                    Text(GradeCalc.formatNote(e.value, subject.scale), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                                    IconButton(onClick = { editEntryId = e.id; editEntryValue = if (notes6) nearestStepValue(e.value) else e.value; }) { Icon(Icons.Default.Edit, contentDescription = "Note bearbeiten") }
                                     IconButton(onClick = { vm.deleteEntry(e.id) }) { Icon(Icons.Default.Delete, contentDescription = "Löschen") }
                                 }
                             }
@@ -213,9 +216,9 @@ fun SubjectDetailScreen(vm: NotenViewModel, subjectId: String, entryHalf: HalfYe
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { showAddEntryDialog = true }) { Text("Note hinzufügen") }
+                    Button(onClick = { entryValue = null; showAddEntryDialog = true }) { Text("Note hinzufügen") }
                     if (currentOverride == null) {
-                        OutlinedButton(onClick = { showOverrideDialog = true }) { Text("Endnote setzen") }
+                        OutlinedButton(onClick = { overrideValue = null; showOverrideDialog = true }) { Text("Endnote setzen") }
                     } else {
                         OutlinedButton(onClick = { vm.setOverride(subjectId, half, null) }) { Text("Endnote entfernen") }
                     }
@@ -236,18 +239,19 @@ fun SubjectDetailScreen(vm: NotenViewModel, subjectId: String, entryHalf: HalfYe
                         if (entryType == GradeType.ORAL) Button(onClick = { entryType = GradeType.ORAL }) { Text("Mündlich") }
                         else OutlinedButton(onClick = { entryType = GradeType.ORAL }) { Text("Mündlich") }
                     }
-                    OutlinedTextField(
-                        value = entryValue, onValueChange = { entryValue = it }, label = { Text("Punkte (0..15)") },
+                    if (notes6) NotePicker(entryValue) { entryValue = it }
+                    else OutlinedTextField(
+                        value = entryValue?.let { GradeCalc.format(it, Scale.POINTS_15) } ?: "", onValueChange = { entryValue = it.replace(',', '.').toDoubleOrNull() }, label = { Text("Punkte (0..15)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     )
                 }
             },
             confirmButton = {
-                val value = entryValue.toDoubleOrNull()
+                val value = entryValue
                 val full = vm.isCategoryFull(subjectId, entryType, entryHalf!!, data)
                 Button(
                     onClick = { vm.addEntry(subjectId, entryType, value ?: 0.0, entryHalf!!); showAddEntryDialog = false },
-                    enabled = value != null && value >= 0.0 && value <= 15.0 && !full
+                    enabled = value != null && (notes6 || (value >= 0.0 && value <= 15.0)) && !full
                 ) { Text(if (full) "Maximal 2" else "Hinzufügen") }
             },
             dismissButton = { TextButton(onClick = { showAddEntryDialog = false }) { Text("Abbrechen") } }
@@ -260,16 +264,17 @@ fun SubjectDetailScreen(vm: NotenViewModel, subjectId: String, entryHalf: HalfYe
             onDismissRequest = { showOverrideDialog = false },
             title = { Text("Endnote setzen") },
             text = {
-                OutlinedTextField(
-                    value = overrideValue, onValueChange = { overrideValue = it }, label = { Text("Punkte (0..15)") },
+                if (notes6) NotePicker(overrideValue) { overrideValue = it }
+                else OutlinedTextField(
+                    value = overrideValue?.let { GradeCalc.format(it, Scale.POINTS_15) } ?: "", onValueChange = { overrideValue = it.replace(',', '.').toDoubleOrNull() }, label = { Text("Punkte (0..15)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 )
             },
             confirmButton = {
-                val value = overrideValue.toDoubleOrNull()
+                val value = overrideValue
                 Button(
                     onClick = { vm.setOverride(subjectId, half, value); showOverrideDialog = false },
-                    enabled = value != null && value >= 0.0 && value <= 15.0
+                    enabled = value != null && (notes6 || (value >= 0.0 && value <= 15.0))
                 ) { Text("Speichern") }
             },
             dismissButton = { TextButton(onClick = { showOverrideDialog = false }) { Text("Abbrechen") } }
@@ -281,16 +286,17 @@ fun SubjectDetailScreen(vm: NotenViewModel, subjectId: String, entryHalf: HalfYe
             onDismissRequest = { showFinaleDialog = false },
             title = { Text("Endnote setzen") },
             text = {
-                OutlinedTextField(
-                    value = finaleValue, onValueChange = { finaleValue = it }, label = { Text("Punkte (0..15)") },
+                if (notes6) NotePicker(finaleValue) { finaleValue = it }
+                else OutlinedTextField(
+                    value = finaleValue?.let { GradeCalc.format(it, Scale.POINTS_15) } ?: "", onValueChange = { finaleValue = it.replace(',', '.').toDoubleOrNull() }, label = { Text("Punkte (0..15)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 )
             },
             confirmButton = {
-                val value = finaleValue.toDoubleOrNull()
+                val value = finaleValue
                 Button(
                     onClick = { vm.setFinaleOverride(subjectId, value); showFinaleDialog = false },
-                    enabled = value != null && value >= 0.0 && value <= 15.0
+                    enabled = value != null && (notes6 || (value >= 0.0 && value <= 15.0))
                 ) { Text("Speichern") }
             },
             dismissButton = { TextButton(onClick = { showFinaleDialog = false }) { Text("Abbrechen") } }
@@ -324,16 +330,17 @@ fun SubjectDetailScreen(vm: NotenViewModel, subjectId: String, entryHalf: HalfYe
             onDismissRequest = { editEntryId = null },
             title = { Text("Note bearbeiten") },
             text = {
-                OutlinedTextField(
-                    value = editEntryValue, onValueChange = { editEntryValue = it }, label = { Text("Punkte (0..15)") },
+                if (notes6) NotePicker(editEntryValue) { editEntryValue = it }
+                else OutlinedTextField(
+                    value = editEntryValue?.let { GradeCalc.format(it, Scale.POINTS_15) } ?: "", onValueChange = { editEntryValue = it.replace(',', '.').toDoubleOrNull() }, label = { Text("Punkte (0..15)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 )
             },
             confirmButton = {
-                val value = editEntryValue.replace(',', '.').toDoubleOrNull()
+                val value = editEntryValue
                 Button(
                     onClick = { vm.updateEntryValue(editEntryId!!, value ?: 0.0); editEntryId = null },
-                    enabled = value != null && value >= 0.0 && value <= 15.0
+                    enabled = value != null && (notes6 || (value >= 0.0 && value <= 15.0))
                 ) { Text("Speichern") }
             },
             dismissButton = { TextButton(onClick = { editEntryId = null }) { Text("Abbrechen") } }
@@ -348,5 +355,29 @@ fun SubjectDetailScreen(vm: NotenViewModel, subjectId: String, entryHalf: HalfYe
             confirmButton = { Button(onClick = { vm.deleteSubject(subjectId); showDeleteDialog = false; onBack() }) { Text("Löschen") } },
             dismissButton = { TextButton(onClick = { showDeleteDialog = false }) { Text("Abbrechen") } }
         )
+    }
+}
+
+/** Nearest NOTES_6 step value to a stored double (for opening the edit dialog). */
+private fun nearestStepValue(value: Double): Double {
+    var best = GradeCalc.NOTES6_STEPS[0].first
+    var bestDist = Double.MAX_VALUE
+    for ((v, _) in GradeCalc.NOTES6_STEPS) {
+        val d = Math.abs(v - value)
+        if (d < bestDist) { bestDist = d; best = v }
+    }
+    return best
+}
+
+/** Grid of the 16 NOTES_6 steps (1+ … 5-, 6); selected step highlighted. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun NotePicker(selected: Double?, onSelect: (Double) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        for ((value, label) in GradeCalc.NOTES6_STEPS) {
+            val isSel = selected != null && Math.abs(selected - value) < 1e-6
+            if (isSel) Button(onClick = { onSelect(value) }) { Text(label) }
+            else OutlinedButton(onClick = { onSelect(value) }) { Text(label) }
+        }
     }
 }

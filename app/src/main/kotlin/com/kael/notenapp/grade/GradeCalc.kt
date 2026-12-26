@@ -68,6 +68,47 @@ object GradeCalc {
     /** Official table: note = (17 - points) / 3, exact, no rounding. */
     fun pointsToNoteExact(points: Double): Double = (17.0 - points) / 3.0
 
+    /** NOTES_6 steps (lower = better): n+ = n - 1/3, n = n, n- = n + 1/3, plus 6. Ascending order. */
+    val NOTES6_STEPS: List<Pair<Double, String>> = buildList {
+        for (n in 1..5) {
+            add(n - 1.0 / 3.0 to "${n}+")
+            add(n.toDouble() to "$n")
+            add(n + 1.0 / 3.0 to "${n}-")
+        }
+        add(6.0 to "6")
+    }
+
+    /** Nearest NOTES_6 step label for a value, e.g. 3.33 -> "3-", 0.67 -> "1+". */
+    fun noteLabel(value: Double): String {
+        var best = NOTES6_STEPS[0]
+        var bestDist = Double.MAX_VALUE
+        for (step in NOTES6_STEPS) {
+            val dist = Math.abs(step.first - value)
+            if (dist < bestDist) { bestDist = dist; best = step }
+        }
+        return best.second
+    }
+
+    /** Note decimal: one decimal when the value is a multiple of 0.1 ("1,0"), else two ("0,67", "3,33"). */
+    fun formatNoteDecimal(value: Double): String {
+        val rounded2 = Math.round(value * 100.0) / 100.0
+        val rounded1 = Math.round(value * 10.0) / 10.0
+        return if (Math.abs(rounded2 - rounded1) < 1e-9) String.format(Locale.GERMANY, "%.1f", rounded1)
+        else String.format(Locale.GERMANY, "%.2f", rounded2)
+    }
+
+    /** Subject-facing main value: NOTES_6 -> step label, POINTS_15 -> points format. */
+    fun formatNote(value: Double, scale: Scale): String =
+        if (scale == Scale.NOTES_6) noteLabel(value) else format(value, Scale.POINTS_15)
+
+    /** Subject final line: NOTES_6 -> "3- (3,33)", POINTS_15 -> "14,0 (1,0)" (unchanged). */
+    fun formatSubjectFinal(value: Double, scale: Scale): String =
+        if (scale == Scale.NOTES_6) "${noteLabel(value)} (${formatNoteDecimal(value)})" else formatOverall(value)
+
+    /** Overall/schnitt line: NOTES_6 -> decimal only, POINTS_15 -> unchanged. */
+    fun formatOverallForScale(value: Double, scale: Scale): String =
+        if (scale == Scale.NOTES_6) formatNoteDecimal(value) else formatOverall(value)
+
     /** German-style formatting: POINTS_15 -> one decimal, NOTES_6 -> whole or one decimal. */
     fun format(value: Double, scale: Scale): String {
         return when (scale) {
