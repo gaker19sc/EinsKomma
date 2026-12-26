@@ -358,6 +358,7 @@ async function sbRestore() {
   let s = null; try { s = JSON.parse(localStorage.getItem(SB_SESS) || "null"); } catch {}
   if (!s || !s.access) return null;
   let tok = s.access;
+  sbTok = { access: tok, refresh: s.refresh, exp: s.exp };
   let u = await fetch(SB_URL + "/auth/v1/user", { headers: sbH(tok) });
   if (u.status === 401) {
     const rr = await fetch(SB_URL + "/auth/v1/token?grant_type=refresh_token", { method: "POST", headers: sbH(), body: JSON.stringify({ refresh_token: s.refresh }) });
