@@ -1,0 +1,44 @@
+name: iOS release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Build unsigned iOS app and widget
+        run: |
+          xcodebuild -project ios/EinsKomma.xcodeproj -scheme EinsKomma \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            ENABLE_DEBUG_DYLIB=NO SWIFT_OPTIMIZATION_LEVEL=-O build
+
+      - name: Package and verify IPA
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir Payload
+          cp -R DerivedData/Build/Products/Release-iphoneos/EinsKomma.app Payload/
+          test -x Payload/EinsKomma.app/EinsKomma
+          test -x Payload/EinsKomma.app/PlugIns/Noten.appex/Noten
+          zip -qrX EinsKomma.ipa Payload
+          unzip -tq EinsKomma.ipa
+
+      - name: Attach unsigned IPA to the published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          gh release upload "$TAG" "$RUNNER_TEMP/EinsKomma.ipa#EinsKomma (unsigned, iOS 26+)" --repo "$GITHUB_REPOSITORY"
