@@ -88,8 +88,9 @@ object UntisApi {
         if (error != null && !error.isJsonNull) {
             val obj = error.asJsonObject
             val code = obj["code"].asInt
-            if (code == -8519) throw UntisApiException(code, obj["message"].asString, is2fa = true)
-            return password // confirmed live behavior for QR keys
+            val message = obj["message"].asString
+            if (code == -8519) throw UntisApiException(code, message, is2fa = true)
+            throw UntisApiException(code, message) // kein Passwort-Fallback als Secret
         }
         return root.asJsonObject["result"].asString
     }
