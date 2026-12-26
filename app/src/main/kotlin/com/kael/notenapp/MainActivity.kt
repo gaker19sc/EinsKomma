@@ -180,24 +180,24 @@ class MainActivity : ComponentActivity() {
                     val fmt = java.text.SimpleDateFormat("dd.MM. HH:mm", java.util.Locale.GERMANY)
                     AlertDialog(
                         onDismissRequest = { notenVm.resolveConflict(choice == "cloud") },
-                        title = { Text("Welche Noten nutzen?") },
+                        title = { Text("Welche Noten sollen gelten?") },
                         text = {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Lokal und Cloud sind unterschiedlich. Waehle, was gelten soll - die andere Seite wird ueberschrieben.", style = MaterialTheme.typography.bodySmall)
+                                Text("Lokal und Cloud sind unterschiedlich. Wähle, was gelten soll – die andere Seite wird überschrieben.", style = MaterialTheme.typography.bodySmall)
                                 SyncOption(
-                                    label = "Lokal: ${conflict.localN} Faecher, Stand ${if (conflict.localMs > 0) fmt.format(java.util.Date(conflict.localMs)) else "nie"}",
+                                    label = "Lokal: ${conflict.localN} Fächer, Stand ${if (conflict.localMs > 0) fmt.format(java.util.Date(conflict.localMs)) else "nie"}",
                                     selected = choice == "local",
                                     onClick = { choice = "local" },
                                 )
                                 SyncOption(
-                                    label = "Cloud: ${conflict.remoteN} Faecher, Stand ${fmt.format(java.util.Date(conflict.cloudMs))}",
+                                    label = "Cloud: ${conflict.remoteN} Fächer, Stand ${fmt.format(java.util.Date(conflict.cloudMs))}",
                                     selected = choice == "cloud",
                                     onClick = { choice = "cloud" },
                                 )
                             }
                         },
                         confirmButton = {
-                            Button(onClick = { notenVm.resolveConflict(choice == "cloud") }) { Text("Uebernehmen") }
+                            Button(onClick = { notenVm.resolveConflict(choice == "cloud") }) { Text("Übernehmen") }
                         },
                         dismissButton = { TextButton(onClick = { notenVm.resolveConflict(false) }) { Text("Lokal behalten") } },
                     )

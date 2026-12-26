@@ -342,13 +342,13 @@ function schedulePush() {
 async function pushRemote() {
   if (!sb || !sbUser) return;
   const { error } = await sb.from("grade_store").upsert({ user_id: sbUser.id, data: store, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
-  if (error) toast("Sync: " + error.message);
+  if (error) toast("Sync fehlgeschlagen: " + error.message);
   else store.syncMeta = { ...(store.syncMeta || {}), lastPush: Date.now() };
 }
 async function pullRemote() {
   if (!sb || !sbUser) return;
   const { data, error } = await sb.from("grade_store").select("data, updated_at").eq("user_id", sbUser.id).maybeSingle();
-  if (error) { toast("Sync: " + error.message); return; }
+  if (error) { toast("Sync fehlgeschlagen: " + error.message); return; }
   const remoteTs = data && data.updated_at ? new Date(data.updated_at).getTime() : 0;
   const localSeen = (store.syncMeta && store.syncMeta.lastSeen) || 0;
   if (data && data.data && data.data.years && remoteTs > localSeen) {
@@ -361,29 +361,29 @@ async function pullRemote() {
 }
 function countSubjects(root){ let n=0; for (const y of Object.values((root&&root.years)||{})) n += ((y&&y.subjects)||[]).length; return n; }
 function fmtSync(ms){ if(!ms) return "nie"; return new Date(ms).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}); }
-async function fetchRemote(){ if(!sb||!sbUser) return null; const { data, error } = await sb.from("grade_store").select("data, updated_at").eq("user_id", sbUser.id).maybeSingle(); if(error){ toast("Sync: "+error.message); return null; } return data; }
-function applyRemote(remote){ const ms = Date.parse(remote.updated_at)||0; store = remote.data || store; store.syncMeta = { ...(store.syncMeta||{}), lastPull: Date.now(), localUpdatedAt: ms }; persist(); toast("Cloud-Stand uebernommen"); }
+async function fetchRemote(){ if(!sb||!sbUser) return null; const { data, error } = await sb.from("grade_store").select("data, updated_at").eq("user_id", sbUser.id).maybeSingle(); if(error){ toast("Sync fehlgeschlagen: "+error.message); return null; } return data; }
+function applyRemote(remote){ const ms = Date.parse(remote.updated_at)||0; store = remote.data || store; store.syncMeta = { ...(store.syncMeta||{}), lastPull: Date.now(), localUpdatedAt: ms }; persist(); toast("Cloud-Stand übernommen"); }
 function conflictDialog(remote, localN, remoteN){
   const localMs = store.syncMeta?.localUpdatedAt || 0;
   const cloudMs = Date.parse(remote.updated_at) || 0;
   let choice = cloudMs >= localMs ? "cloud" : "local";
-  dialog(`<h3>Welche Noten nutzen?</h3>
-    <p class="small muted">Lokal und Cloud sind unterschiedlich. Waehle, was gelten soll - die andere Seite wird ueberschrieben.</p>
-    <div class="sync-opt" id="so-local">Lokal: ${localN} Faecher, Stand ${fmtSync(localMs)}</div>
-    <div class="sync-opt" id="so-cloud">Cloud: ${remoteN} Faecher, Stand ${fmtSync(cloudMs)}</div>
-    <div class="actions"><button class="btn text" onclick="closeDialog()">Abbrechen</button><button class="btn" id="so-ok">Uebernehmen</button></div>`);
+  dialog(`<h3>Welche Noten sollen gelten?</h3>
+    <p class="small muted">Lokal und Cloud sind unterschiedlich. Wähle, was gelten soll – die andere Seite wird überschrieben.</p>
+    <div class="sync-opt" id="so-local">Lokal: ${localN} Fächer, Stand ${fmtSync(localMs)}</div>
+    <div class="sync-opt" id="so-cloud">Cloud: ${remoteN} Fächer, Stand ${fmtSync(cloudMs)}</div>
+    <div class="actions"><button class="btn text" onclick="closeDialog()">Abbrechen</button><button class="btn" id="so-ok">Übernehmen</button></div>`);
   const paint = () => { $("#so-local").classList.toggle("sel", choice==="local"); $("#so-cloud").classList.toggle("sel", choice==="cloud"); };
   $("#so-local").onclick = () => { choice="local"; paint(); };
   $("#so-cloud").onclick = () => { choice="cloud"; paint(); };
   paint();
-  $("#so-ok").onclick = () => { if(choice==="local"){ schedulePush(); toast("Lokal uebernommen"); } else applyRemote(remote); closeDialog(); render(); };
+  $("#so-ok").onclick = () => { if(choice==="local"){ schedulePush(); toast("Lokalen Stand übernommen"); } else applyRemote(remote); closeDialog(); render(); };
 }
 async function resolveSync(){
   const remote = await fetchRemote();
   const localN = countSubjects(store);
   const remoteN = remote ? countSubjects(remote.data) : 0;
   if(remote && remoteN > 0 && localN === 0){ applyRemote(remote); }
-  else if(localN > 0 && !remote){ schedulePush(); toast("Lokal in Cloud gespeichert"); }
+  else if(localN > 0 && !remote){ schedulePush(); toast("Lokal in der Cloud gespeichert"); }
   else if(localN > 0 && remoteN > 0 && JSON.stringify(store) !== JSON.stringify(remote.data)){ conflictDialog(remote, localN, remoteN); }
 }
 async function afterLogin() {
@@ -813,11 +813,11 @@ function renderSettings() {
   app.innerHTML = `
     <div class="row" style="padding:4px 2px">
       <button class="icon-btn" id="back">${ui("back", 22)}</button>
-      <span class="title" style="font-size:22px">Einstellungen</span>
+      <span class="title" style="font-size:22px">Einstellungen</span><span style="margin-left:auto;font-size:11px;color:var(--muted)">v1.0.4</span>
     </div>
     <div class="card" style="display:flex;flex-direction:column;gap:10px">
-      <div class="title" style="font-size:15px">Konto</div>
-      ${sbUser ? `<div class="small">${esc(sbUser.email)}</div><div class="small muted">Noten werden online gespeichert und synchronisiert.</div><button class="btn outline" id="acc-out">Logout</button>` : `<div class="small muted">Online-Speicher und Sync zwischen Web und Android.</div><button class="btn" id="acc-in">Anmelden / Registrieren</button>`}
+      <div class="title" style="font-size:15px">Konto & Sync (Cloud)</div>
+      ${sbUser ? `<div class="small">${esc(sbUser.email)}</div><div class="small muted">Noten werden online gespeichert und zwischen Web und Android synchronisiert.</div><button class="btn outline" id="acc-out">Logout</button>` : `<div class="small muted">Noten bleiben nur lokal im Browser.</div><button class="btn" id="acc-in">Anmelden / Registrieren</button>`}
     </div>
     <div class="card" style="display:flex;flex-direction:column;gap:10px">
       <div class="title" style="font-size:15px">Daten</div>

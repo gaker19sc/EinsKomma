@@ -106,6 +106,8 @@ fun SettingsScreen(vm: NotenViewModel, onBack: () -> Unit, onOpenLogin: () -> Un
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück") }
             Text("Einstellungen", style = MaterialTheme.typography.headlineMedium)
+            androidx.compose.foundation.layout.Spacer(modifier = Modifier.weight(1f))
+            Text("v" + com.kael.notenapp.BuildConfig.VERSION_NAME, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
         Card(modifier = Modifier.fillMaxWidth()) {
@@ -130,13 +132,13 @@ fun SettingsScreen(vm: NotenViewModel, onBack: () -> Unit, onOpenLogin: () -> Un
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Konto & Sync (Cloud)", style = MaterialTheme.typography.titleMedium)
                 if (syncState.email == null) {
-                    Text("Nicht angemeldet. Noten bleiben nur lokal im Browser/Storage.")
+                    Text("Nicht angemeldet. Noten bleiben nur lokal auf dem Gerät.")
                     Button(onClick = { showSyncDialog = true }, modifier = Modifier.fillMaxWidth()) { Text("Anmelden") }
                 } else {
                     Text(syncState.email!!)
                     val lp = SyncStore.lastPush(context)
-                    Text(if (lp > 0) "Zuletzt syncen: " + SimpleDateFormat("dd.MM. HH:mm", Locale.GERMANY).format(java.util.Date(lp)) else "Noch nicht syncen")
-                    Button(onClick = { vm.syncNow() }, enabled = !syncState.busy, modifier = Modifier.fillMaxWidth()) { Text(if (syncState.busy) "Syncen..." else "Jetzt syncen") }
+                    Text(if (lp > 0) "Zuletzt synchronisiert: " + SimpleDateFormat("dd.MM. HH:mm", Locale.GERMANY).format(java.util.Date(lp)) else "Noch nicht synchronisiert")
+                    Button(onClick = { vm.syncNow() }, enabled = !syncState.busy, modifier = Modifier.fillMaxWidth()) { Text(if (syncState.busy) "Synchronisiere..." else "Jetzt synchronisieren") }
                     OutlinedButton(onClick = { vm.logoutSync() }, modifier = Modifier.fillMaxWidth()) { Text("Abmelden") }
                 }
                 syncState.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -149,7 +151,7 @@ fun SettingsScreen(vm: NotenViewModel, onBack: () -> Unit, onOpenLogin: () -> Un
                 title = { Text("Konto") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Noten werden dann online gespeichert und zwischen Web und Android synchronisiert.", style = MaterialTheme.typography.bodySmall)
+                        Text("Noten werden dann online gespeichert und zwischen Web und Android synchronisiert. Ohne Konto bleibt alles nur lokal.", style = MaterialTheme.typography.bodySmall)
                         OutlinedTextField(value = syncMail, onValueChange = { syncMail = it }, label = { Text("E-Mail") }, singleLine = true)
                         OutlinedTextField(value = syncPass, onValueChange = { syncPass = it }, label = { Text("Passwort") }, singleLine = true)
                     }
