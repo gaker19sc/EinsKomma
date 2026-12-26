@@ -370,11 +370,18 @@ async function sbRestore() {
   return sbUser;
 }
 /** Refresh the access token (Supabase rotates refresh tokens); returns the new token or null + clears session on failure. */
+/** Single-flight: poll and push must not refresh concurrently, the rotation race kills the session. */
+let sbRefreshInFlight = null;
 async function sbRefreshTok() {
+  if (sbRefreshInFlight) return sbRefreshInFlight;
+  sbRefreshInFlight = sbRefreshTokInner();
+  try { return await sbRefreshInFlight; } finally { sbRefreshInFlight = null; }
+}
+async function sbRefreshTokInner() {
   let s = null; try { s = JSON.parse(localStorage.getItem(SB_SESS) || "null"); } catch {}
   if (!s || !s.refresh) return null;
   const rr = await fetch(SB_URL + "/auth/v1/token?grant_type=refresh_token", { method: "POST", headers: sbH(), body: JSON.stringify({ refresh_token: s.refresh }) });
-  if (!rr.ok) { if (rr.status === 400 || rr.status === 401) { sbClear(); syncExpired = true; } return null; }
+  if (!rr.ok) { if (rr.status === 400 || rr.status === 401) { sbClear(); syncExpired = true; openLogin("in", "", "Sitzung abgelaufen. Bitte erneut anmelden."); } return null; }
   const nj = await rr.json(); sbStore({ access: nj.access_token, refresh: nj.refresh_token, exp: nj.expires_at });
   return nj.access_token;
 }
