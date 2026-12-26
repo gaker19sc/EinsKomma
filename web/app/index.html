@@ -639,7 +639,7 @@ function bindSubjectCards() {
     const id = card.dataset.subject;
     let pressTimer = null, longPressed = false, sx = 0, sy = 0;
     const start = (e) => { longPressed = false; sx = e.clientX; sy = e.clientY;
-      pressTimer = setTimeout(() => { longPressed = true; subjectMenu(id); }, 500); };
+      pressTimer = setTimeout(() => { longPressed = true; subjectMenu(id, sx, sy); }, 500); };
     const cancel = () => clearTimeout(pressTimer);
     card.addEventListener("pointerdown", start);
     card.addEventListener("pointermove", (e) => {
@@ -652,7 +652,7 @@ function bindSubjectCards() {
       if (!longPressed && !dialogStack.length && moved <= 10) openSubject(id);
     });
     card.addEventListener("pointercancel", cancel);
-    card.addEventListener("contextmenu", (e) => { e.preventDefault(); if (longPressed || dialogStack.length) return; subjectMenu(id); });
+    card.addEventListener("contextmenu", (e) => { e.preventDefault(); if (longPressed || dialogStack.length) return; subjectMenu(id, e.clientX, e.clientY); });
   });
 }
 
@@ -755,16 +755,26 @@ function addSubjectDialog() {
   ov.addEventListener("keydown", e => { if (e.key === "Enter") ok(); });
 }
 
-function subjectMenu(id) {
+function closeCtxMenu(){ const m = document.getElementById("ctx-menu"); if (m) m.remove(); }
+function subjectMenu(id, px, py){
   if (dialogStack.length) return;
   const d = currentData();
   const s = d.subjects.find(x => x.id === id); if (!s) return;
-  dialog(`<h3>${esc(s.name)}</h3>
-    <button class="btn text" style="text-align:left" id="m-edit">Bearbeiten</button>
-    <button class="btn text" style="text-align:left" id="m-del">Löschen</button>
-    <div class="actions"><button class="btn text" onclick="closeDialog()">Abbrechen</button></div>`);
-  $("#m-edit").onclick = () => { closeDialog(); editSubjectDialog(s); };
-  $("#m-del").onclick = () => { closeDialog(); deleteSubjectDialog(s); };
+  closeCtxMenu();
+  const el = document.createElement("div");
+  el.id = "ctx-menu";
+  el.style.cssText = "position:fixed;z-index:80;min-width:160px;padding:6px;border-radius:14px;background:var(--surface-container-high,#2e2b33);box-shadow:0 6px 20px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:2px";
+  el.innerHTML = `<button class="btn text" id="ctx-edit" style="justify-content:flex-start;gap:10px">${ui("edit",18)}Bearbeiten</button><button class="btn text" id="ctx-del" style="justify-content:flex-start;gap:10px;color:var(--error,#f2b8b5)">${ui("trash",18)}Löschen</button>`;
+  document.body.appendChild(el);
+  const w = el.offsetWidth || 160, h = el.offsetHeight || 84;
+  el.style.left = Math.max(8, Math.min((px == null ? 40 : px) + 10, innerWidth - w - 8)) + "px";
+  el.style.top = Math.max(8, Math.min((py == null ? 120 : py) + 10, innerHeight - h - 8)) + "px";
+  const done = () => { el.remove(); document.removeEventListener("pointerdown", away, true); window.removeEventListener("scroll", done, true); };
+  const away = (ev) => { if (!el.contains(ev.target)) done(); };
+  document.addEventListener("pointerdown", away, true);
+  window.addEventListener("scroll", done, true);
+  $("#ctx-edit").onclick = () => { done(); editSubjectDialog(s); };
+  $("#ctx-del").onclick = () => { done(); deleteSubjectDialog(s); };
 }
 
 function deleteSubjectDialog(s) {

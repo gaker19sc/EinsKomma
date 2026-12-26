@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -308,6 +309,10 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
                                 }
                             }
                         }
+                        DropdownMenu(expanded = contextMenuSubjectId == subject.id, onDismissRequest = { contextMenuSubjectId = null }) {
+                            DropdownMenuItem(onClick = { contextMenuSubjectId = null; editSubjectId = subject.id; editName = subject.name; editTeacher = subject.teacherName ?: ""; editIconId = subject.iconId }, leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) }, text = { Text("Bearbeiten") })
+                            DropdownMenuItem(onClick = { contextMenuSubjectId = null; deleteSubjectId = subject.id }, leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) }, text = { Text("Löschen") })
+                        }
                     }
                 }
                 }
@@ -342,21 +347,6 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
             },
             confirmButton = { Button(onClick = { vm.addSubject(addName, addTeacher); addName = ""; addTeacher = ""; showAddDialog = false }) { Text("Hinzufügen") } },
             dismissButton = { TextButton(onClick = { showAddDialog = false }) { Text("Abbrechen") } }
-        )
-    }
-
-    if (contextMenuSubjectId != null) {
-        val subjectName = subjects.find { it.id == contextMenuSubjectId }?.name ?: ""
-        AlertDialog(
-            onDismissRequest = { contextMenuSubjectId = null },
-            title = { Text(subjectName) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = { editSubjectId = contextMenuSubjectId; contextMenuSubjectId = null; val s = subjects.find { it.id == editSubjectId }; editName = s?.name ?: ""; editTeacher = s?.teacherName ?: ""; editIconId = s?.iconId; }) { Text("Bearbeiten") }
-                    TextButton(onClick = { deleteSubjectId = contextMenuSubjectId; contextMenuSubjectId = null }) { Text("Löschen") }
-                }
-            },
-            confirmButton = { TextButton(onClick = { contextMenuSubjectId = null }) { Text("Abbrechen") } }
         )
     }
 
