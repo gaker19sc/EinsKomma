@@ -405,12 +405,11 @@ async function pullRemote() {
   const remote = res.remote;
   const remoteTs = remote && remote.updated_at ? new Date(remote.updated_at).getTime() : 0;
   const localSeen = (store.syncMeta && store.syncMeta.lastSeen) || 0;
+  const localMs = Math.max(localSeen, (store.syncMeta && store.syncMeta.localUpdatedAt) || 0);
   if (res.error) return;
-  if (remote && remote.data && remote.data.years && remoteTs > localSeen) {
-    const data = remote.data;
-    store = { activeYear: data.activeYear, years: data.years, syncMeta: { lastSeen: remoteTs, lastPush: Date.now() } };
-    persist(); render();
-  } else if (!remote) {
+  if (remote && remote.data && remote.data.years && remoteTs > localMs) {
+    applyRemote(remote); render();
+  } else if (!remote || localMs > remoteTs) {
     schedulePush();
   }
 }
@@ -418,7 +417,7 @@ function countSubjects(root){ let n=0; for (const y of Object.values((root&&root
 function fmtSync(ms){ if(!ms) return "nie"; return new Date(ms).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}); }
 async function fetchRemote(silent){ if(!sbUser||!sbTok) return { remote: null, error: false }; try { await sbEnsureFresh(); let r = await fetch(SB_URL + "/rest/v1/grade_store?select=data,updated_at&user_id=eq." + sbUser.id, { headers: sbH(sbTok.access) }); if(r.status === 401){ const t2 = await sbRefreshTok(); if(t2) r = await fetch(SB_URL + "/rest/v1/grade_store?select=data,updated_at&user_id=eq." + sbUser.id, { headers: sbH(t2) }); } if(!r.ok){ if(!silent) toast("Sync fehlgeschlagen: HTTP " + r.status); return { remote: null, error: true }; } const j = await r.json(); return { remote: Array.isArray(j) ? j[0] : null, error: false }; } catch(e){ if(!silent) toast("Sync fehlgeschlagen: " + e.message); return { remote: null, error: true }; } }
 function normRoot(root){ return JSON.stringify({ activeYear: root.activeYear, years: root.years }); }
-function applyRemote(remote){ const ms = Date.parse(remote.updated_at)||0; const data = remote.data || {}; store = { activeYear: data.activeYear, years: data.years, syncMeta: { lastPull: Date.now(), lastSeen: ms, localUpdatedAt: ms } }; persist(); toast("Cloud-Stand übernommen"); }
+function applyRemote(remote){ const ms = Date.parse(remote.updated_at)||0; const data = remote.data || {}; const keepYear = store.activeYear; const years = data.years || {}; if (!years[keepYear]) years[keepYear] = defaultAppData(); if (years[keepYear]) years[keepYear].entryHalf = S.half || years[keepYear].entryHalf || "H1"; store = { activeYear: keepYear, years: years, syncMeta: { lastPull: Date.now(), lastSeen: ms, localUpdatedAt: ms } }; persist(); }
 let pendingConflict = null;
 function conflictDialog(remote, localN, remoteN){
   pendingConflict = { remote, localN, remoteN };
@@ -435,7 +434,7 @@ function conflictDialog(remote, localN, remoteN){
   $("#so-local").onclick = () => { choice="local"; paint(); };
   $("#so-cloud").onclick = () => { choice="cloud"; paint(); };
   paint();
-  $("#so-ok").onclick = () => { pendingConflict = null; if(choice==="local"){ schedulePush(); toast("Lokalen Stand übernommen"); } else applyRemote(remote); closeDialog(); render(); };
+  $("#so-ok").onclick = () => { pendingConflict = null; if(choice==="local"){ schedulePush(); } else applyRemote(remote); closeDialog(); render(); };
 }
 async function resolveSync(){
   const res = await fetchRemote();
@@ -444,7 +443,7 @@ async function resolveSync(){
   const localN = countSubjects(store);
   const remoteN = remote ? countSubjects(remote.data) : 0;
   if(remote && remoteN > 0 && localN === 0){ applyRemote(remote); }
-  else if(localN > 0 && !remote){ schedulePush(); toast("Lokal in der Cloud gespeichert"); }
+  else if(localN > 0 && !remote){ schedulePush(); }
   else if(localN > 0 && remoteN > 0 && normRoot(store) !== normRoot(remote.data)){ conflictDialog(remote, localN, remoteN); }
 }
 async function afterLogin() {

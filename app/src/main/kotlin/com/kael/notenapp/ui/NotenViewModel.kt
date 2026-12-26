@@ -148,11 +148,11 @@ class NotenViewModel(private val context: Context) : ViewModel() {
                 val remoteN = remote?.let { SyncManager.countSubjects(com.google.gson.Gson().fromJson(it.dataJson, com.google.gson.JsonObject::class.java)) } ?: 0
                 val localMs = SyncStore.localUpdatedAt(context)
                 when {
-                    remote != null && remoteN > 0 && localN == 0 -> { applyRemote(remote); _sync.value = _sync.value.copy(message = "Cloud-Stand geladen") }
-                    localN > 0 && remote == null -> { pushRemote(session); _sync.value = _sync.value.copy(message = "Lokal in der Cloud gespeichert") }
+                    remote != null && remoteN > 0 && localN == 0 -> applyRemote(remote)
+                    localN > 0 && remote == null -> pushRemote(session)
                     remote != null && remoteN > 0 && localN > 0 -> when {
-                        localMs > remote.updatedMs -> { pushRemote(session); _sync.value = _sync.value.copy(message = "Lokal in der Cloud gespeichert") }
-                        remote.updatedMs > localMs -> { applyRemote(remote); _sync.value = _sync.value.copy(message = "Cloud-Stand geladen") }
+                        localMs > remote.updatedMs -> pushRemote(session)
+                        remote.updatedMs > localMs -> applyRemote(remote)
                     }
                 }
                 _sync.value = _sync.value.copy(busy = false)
@@ -222,8 +222,8 @@ class NotenViewModel(private val context: Context) : ViewModel() {
                 val localJson = SyncManager.rootJson(context)
                 val remoteJson = remote?.let { com.google.gson.Gson().toJson(SyncManager.normalizedRoot(com.google.gson.Gson().fromJson(it.dataJson, com.google.gson.JsonObject::class.java))) } ?: "{}"
                 when {
-                    remote != null && remoteN > 0 && localN == 0 -> { applyRemote(remote); _sync.value = _sync.value.copy(message = "Cloud-Stand geladen") }
-                    localN > 0 && remote == null -> { pushRemote(session); _sync.value = _sync.value.copy(message = "Lokal in der Cloud gespeichert") }
+                    remote != null && remoteN > 0 && localN == 0 -> applyRemote(remote)
+                    localN > 0 && remote == null -> pushRemote(session)
                     localN > 0 && remoteN > 0 && localJson != remoteJson -> _sync.value = _sync.value.copy(conflict = SyncConflict(remoteJson = remote!!.dataJson, localN = localN, remoteN = remoteN, cloudMs = remote.updatedMs, localMs = SyncStore.localUpdatedAt(context)))
                 }
             } catch (e: Exception) {
@@ -250,7 +250,7 @@ class NotenViewModel(private val context: Context) : ViewModel() {
                         if (s !== session) SyncStore.saveSession(context, s)
                         runCatching { SyncManager.push(context, s) }
                     }
-                    _sync.value = _sync.value.copy(message = if (r.isFailure) "Sync fehlgeschlagen: " + (r.exceptionOrNull()?.message ?: "unbekannt") else "Lokalen Stand übernommen")
+                    _sync.value = _sync.value.copy(message = if (r.isFailure) "Sync fehlgeschlagen: " + (r.exceptionOrNull()?.message ?: "unbekannt") else null)
                 }
             }
         }
@@ -317,6 +317,7 @@ class NotenViewModel(private val context: Context) : ViewModel() {
         currentData = copy
         _data.value = copy
         schedulePersist()
+        SyncStore.setLocalUpdatedAt(context, System.currentTimeMillis())
     }
 
     private var saveJob: Job? = null

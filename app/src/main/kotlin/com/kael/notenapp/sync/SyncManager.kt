@@ -52,8 +52,22 @@ object SyncManager {
     }
 
     fun pull(context: Context, remote: RemoteDoc) {
-        val root = gson.fromJson(remote.dataJson, JsonObject::class.java)
-        File(context.filesDir, "noten.json").writeText(gson.toJson(normalizedRoot(root)))
+        val remoteRoot = gson.fromJson(remote.dataJson, JsonObject::class.java)
+        val localRoot = localRoot(context)
+        // View state (active year + half) stays local; sync only carries grade data.
+        val keepYear = localRoot?.get("activeYear")?.asInt
+            ?: remoteRoot.get("activeYear")?.asInt ?: 13
+        val years = remoteRoot.getAsJsonObject("years") ?: JsonObject()
+        val localYear = localRoot?.getAsJsonObject("years")?.get(keepYear.toString())?.asJsonObject
+        val remoteYear = years.get(keepYear.toString())?.asJsonObject
+        if (remoteYear != null && localYear != null) {
+            localYear.get("entryHalf")?.let { remoteYear.add("entryHalf", it) }
+            years.add(keepYear.toString(), remoteYear)
+        }
+        val out = JsonObject()
+        out.addProperty("activeYear", keepYear)
+        out.add("years", years)
+        File(context.filesDir, "noten.json").writeText(gson.toJson(out))
         SyncStore.setLocalUpdatedAt(context, remote.updatedMs)
     }
 }
