@@ -56,7 +56,7 @@ import java.util.concurrent.Executors
 fun LoginScreen(viewModel: LoginViewModel, onLoggedIn: () -> Unit) {
     val state by viewModel.state.collectAsState()
 
-    LaunchedEffect(state.loggedIn) { if (state.loggedIn && !state.askClass) onLoggedIn() }
+    LaunchedEffect(state.loggedIn, state.askClass) { if (state.loggedIn && !state.askClass) onLoggedIn() }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(

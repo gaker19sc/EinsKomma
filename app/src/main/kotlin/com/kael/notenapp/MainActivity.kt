@@ -119,7 +119,7 @@ class MainActivity : ComponentActivity() {
                             HomeScreen(notenVm, selectedHalf, onHalfChange = { selectedHalf = it }, onOpenSubject = { id, _ -> selectedSubjectId = id }, onOpenSettings = { showSettings = true }, onImportUntis = { if (SessionStore.load(applicationContext) != null) notenVm.reimportFromUntis() else screen = "login" })
                         }
                     }
-                    else -> LoginScreen(loginVm, onLoggedIn = { notenVm.refreshFromStore(); screen = "home" })
+                    else -> LoginScreen(loginVm, onLoggedIn = { notenVm.reloadFromStore(); screen = "home" })
                 }
 
                 // Auto-Update: beim Start nach GitHub-Release schauen, APK laden, selbst installieren
