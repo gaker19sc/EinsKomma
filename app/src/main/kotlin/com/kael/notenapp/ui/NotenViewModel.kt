@@ -14,6 +14,12 @@ import com.kael.notenapp.model.MAX_ENTRIES_PER_TYPE
 import com.kael.notenapp.model.Scale
 import com.kael.notenapp.model.Subject
 import com.kael.notenapp.storage.GradeStore
+import com.kael.notenapp.sync.RemoteDoc
+import com.kael.notenapp.sync.SupaException
+import com.kael.notenapp.sync.SupabaseApi
+import com.kael.notenapp.sync.SyncManager
+import com.kael.notenapp.sync.SyncStore
+import com.kael.notenapp.sync.SupaSession
 import com.kael.notenapp.widget.WidgetUpdater
 import com.kael.notenapp.untis.Import
 import com.kael.notenapp.untis.SessionStore
@@ -37,6 +43,16 @@ data class SettingsUiState(
 )
 
 data class MergeResult(val subjects: Int, val entries: Int)
+
+data class SyncConflict(val remoteJson: String, val localN: Int, val remoteN: Int, val cloudMs: Long, val localMs: Long)
+
+data class SyncUiState(
+    val email: String? = null,
+    val busy: Boolean = false,
+    val error: String? = null,
+    val conflict: SyncConflict? = null,
+    val message: String? = null,
+)
 
 /** Match by untisSubjectId, else by name (case-insensitive): matched subject keeps its id, entries replaced; unmatched added; config replaced. */
 internal fun mergeImported(d: AppData, imported: AppData): MergeResult {
@@ -68,6 +84,145 @@ class NotenViewModel(private val context: Context) : ViewModel() {
     private val gson = GsonBuilder().create()
     private val _state = MutableStateFlow(SettingsUiState(session = SessionStore.load(context)))
     val state: StateFlow<SettingsUiState> = _state.asStateFlow()
+
+    // ---- Cloud sync (Supabase) ----
+    private val _sync = MutableStateFlow(SyncUiState())
+    val sync: StateFlow<SyncUiState> = _sync.asStateFlow()
+    private var pushJob: Job? = null
+
+    init {
+        SyncStore.load(context)?.let { _sync.value = _sync.value.copy(email = it.email) }
+    }
+
+    fun clearSyncMessage() { _sync.value = _sync.value.copy(message = null) }
+
+    /** Restores the stored session (token refresh) and resolves sync state on app start. */
+    fun restoreSession() {
+        val stored = SyncStore.load(context) ?: return
+        viewModelScope.launch {
+            try {
+                val fresh = withContext(Dispatchers.IO) { SupabaseApi.refresh(stored.refreshToken) }
+                SyncStore.saveSession(context, fresh)
+                _sync.value = _sync.value.copy(email = fresh.email, error = null)
+                startupResolve(fresh)
+            } catch (_: Exception) {
+                // Offline: lokale Daten bleiben gueltig, Sync spaeter.
+            }
+        }
+    }
+
+    private fun startupResolve(session: SupaSession) {
+        viewModelScope.launch {
+            try {
+                val remote = withContext(Dispatchers.IO) { SupabaseApi.read(session.userId, session.accessToken) }
+                val localN = SyncManager.countSubjects(SyncManager.localRoot(context))
+                val remoteN = remote?.let { SyncManager.countSubjects(com.google.gson.Gson().fromJson(it.dataJson, com.google.gson.JsonObject::class.java)) } ?: 0
+                val localMs = SyncStore.localUpdatedAt(context)
+                when {
+                    remote != null && remoteN > 0 && localN == 0 -> { applyRemote(remote); _sync.value = _sync.value.copy(message = "Cloud-Stand geladen") }
+                    localN > 0 && remote == null -> { pushRemote(session); _sync.value = _sync.value.copy(message = "Lokal in Cloud gespeichert") }
+                    remote != null && remoteN > 0 && localN > 0 -> when {
+                        localMs > remote.updatedMs -> { pushRemote(session); _sync.value = _sync.value.copy(message = "Lokal in Cloud gespeichert") }
+                        remote.updatedMs > localMs -> { applyRemote(remote); _sync.value = _sync.value.copy(message = "Cloud-Stand geladen") }
+                    }
+                }
+                _sync.value = _sync.value.copy(busy = false)
+            } catch (_: Exception) {
+                _sync.value = _sync.value.copy(busy = false)
+            }
+        }
+    }
+
+    private fun applyRemote(remote: RemoteDoc) {
+        SyncManager.pull(context, remote)
+        refreshFromStore()
+    }
+
+    private fun pushRemote(session: SupaSession) {
+        SyncStore.setLocalUpdatedAt(context, System.currentTimeMillis())
+        SyncManager.push(context, session)
+    }
+
+    fun loginSync(email: String, password: String) {
+        viewModelScope.launch {
+            _sync.value = _sync.value.copy(busy = true, error = null)
+            try {
+                val session = withContext(Dispatchers.IO) { SupabaseApi.login(email.trim(), password) }
+                SyncStore.saveSession(context, session)
+                _sync.value = _sync.value.copy(busy = false, email = session.email)
+                resolveAfterLogin(session)
+            } catch (e: SupaException) {
+                _sync.value = _sync.value.copy(busy = false, error = e.message)
+            } catch (_: Exception) {
+                _sync.value = _sync.value.copy(busy = false, error = "Verbindung fehlgeschlagen")
+            }
+        }
+    }
+
+    fun signupSync(email: String, password: String) {
+        viewModelScope.launch {
+            _sync.value = _sync.value.copy(busy = true, error = null)
+            try {
+                val session = withContext(Dispatchers.IO) { SupabaseApi.signup(email.trim(), password) }
+                SyncStore.saveSession(context, session)
+                _sync.value = _sync.value.copy(busy = false, email = session.email)
+                resolveAfterLogin(session)
+            } catch (e: SupaException) {
+                _sync.value = _sync.value.copy(busy = false, error = e.message)
+            } catch (_: Exception) {
+                _sync.value = _sync.value.copy(busy = false, error = "Verbindung fehlgeschlagen")
+            }
+        }
+    }
+
+    fun logoutSync() {
+        SyncStore.clear(context)
+        _sync.value = SyncUiState()
+    }
+
+    /** Login flow: remote leer => push; lokal leer => pull; beide unterschiedlich => Konflikt-Dialog. */
+    private fun resolveAfterLogin(session: SupaSession) {
+        viewModelScope.launch {
+            try {
+                val remote = withContext(Dispatchers.IO) { SupabaseApi.read(session.userId, session.accessToken) }
+                val localN = SyncManager.countSubjects(SyncManager.localRoot(context))
+                val remoteN = remote?.let { SyncManager.countSubjects(com.google.gson.Gson().fromJson(it.dataJson, com.google.gson.JsonObject::class.java)) } ?: 0
+                val localJson = SyncManager.rootJson(context)
+                val remoteJson = remote?.let { com.google.gson.Gson().toJson(SyncManager.normalizedRoot(com.google.gson.Gson().fromJson(it.dataJson, com.google.gson.JsonObject::class.java))) } ?: "{}"
+                when {
+                    remote != null && remoteN > 0 && localN == 0 -> { applyRemote(remote); _sync.value = _sync.value.copy(message = "Cloud-Stand geladen") }
+                    localN > 0 && remote == null -> { pushRemote(session); _sync.value = _sync.value.copy(message = "Lokal in Cloud gespeichert") }
+                    localN > 0 && remoteN > 0 && localJson != remoteJson -> _sync.value = _sync.value.copy(conflict = SyncConflict(remoteJson = remote!!.dataJson, localN = localN, remoteN = remoteN, cloudMs = remote.updatedMs, localMs = SyncStore.localUpdatedAt(context)))
+                }
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    fun resolveConflict(useCloud: Boolean) {
+        val c = _sync.value.conflict ?: return
+        if (useCloud) {
+            applyRemote(RemoteDoc(c.remoteJson, c.cloudMs))
+            _sync.value = _sync.value.copy(conflict = null, message = "Cloud-Stand uebernommen")
+        } else {
+            SyncStore.load(context)?.let { pushRemote(it) }
+            _sync.value = _sync.value.copy(conflict = null, message = "Lokal uebernommen")
+        }
+    }
+
+    fun syncNow() {
+        val session = SyncStore.load(context) ?: return
+        viewModelScope.launch {
+            _sync.value = _sync.value.copy(busy = true)
+            try {
+                val fresh = withContext(Dispatchers.IO) { SupabaseApi.refresh(session.refreshToken) }
+                SyncStore.saveSession(context, fresh)
+                startupResolve(fresh)
+            } catch (_: Exception) {
+                _sync.value = _sync.value.copy(busy = false, error = "Sync fehlgeschlagen")
+            }
+        }
+    }
 
     fun load(): AppData = currentData
 
@@ -126,6 +281,18 @@ class NotenViewModel(private val context: Context) : ViewModel() {
         widgetJob = viewModelScope.launch {
             delay(800)
             WidgetUpdater.updateAll(context)
+        }
+        // Cloud sync: lokale AenderungZeit setzen + debounced Push (3s).
+        if (SyncStore.load(context) != null) {
+            SyncStore.setLocalUpdatedAt(context, System.currentTimeMillis())
+            pushJob?.cancel()
+            pushJob = viewModelScope.launch {
+                delay(3000)
+                withContext(Dispatchers.IO) {
+                    val session = SyncStore.load(context)
+                    if (session != null) runCatching { SyncManager.push(context, session) }
+                }
+            }
         }
     }
 

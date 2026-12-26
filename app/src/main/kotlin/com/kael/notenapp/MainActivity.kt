@@ -8,7 +8,14 @@ import com.kael.notenapp.BuildConfig
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -16,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -24,6 +32,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.kael.notenapp.model.HalfYear
 import com.kael.notenapp.storage.GradeStore
@@ -100,6 +112,15 @@ class MainActivity : ComponentActivity() {
 
                 // Auto-Update: beim Start nach GitHub-Release schauen, APK laden, selbst installieren
                 val scope = rememberCoroutineScope()
+                val syncState by notenVm.sync.collectAsState()
+                LaunchedEffect(Unit) { notenVm.restoreSession() }
+                LaunchedEffect(syncState.message) {
+                    val m = syncState.message
+                    if (m != null) {
+                        Toast.makeText(applicationContext, m, Toast.LENGTH_SHORT).show()
+                        notenVm.clearSyncMessage()
+                    }
+                }
                 var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
                 var updateDismissed by remember { mutableStateOf(false) }
                 var downloadProgress by remember { mutableStateOf<Float?>(null) }
@@ -151,7 +172,50 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 }
+
+                // Konflikt-Dialog: lokal vs cloud beim Login
+                val conflict = syncState.conflict
+                if (conflict != null) {
+                    var choice by remember(conflict) { mutableStateOf(if (conflict.cloudMs >= conflict.localMs) "cloud" else "local") }
+                    val fmt = java.text.SimpleDateFormat("dd.MM. HH:mm", java.util.Locale.GERMANY)
+                    AlertDialog(
+                        onDismissRequest = { notenVm.resolveConflict(choice == "cloud") },
+                        title = { Text("Welche Noten nutzen?") },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Lokal und Cloud sind unterschiedlich. Waehle, was gelten soll - die andere Seite wird ueberschrieben.", style = MaterialTheme.typography.bodySmall)
+                                SyncOption(
+                                    label = "Lokal: ${conflict.localN} Faecher, Stand ${if (conflict.localMs > 0) fmt.format(java.util.Date(conflict.localMs)) else "nie"}",
+                                    selected = choice == "local",
+                                    onClick = { choice = "local" },
+                                )
+                                SyncOption(
+                                    label = "Cloud: ${conflict.remoteN} Faecher, Stand ${fmt.format(java.util.Date(conflict.cloudMs))}",
+                                    selected = choice == "cloud",
+                                    onClick = { choice = "cloud" },
+                                )
+                            }
+                        },
+                        confirmButton = {
+                            Button(onClick = { notenVm.resolveConflict(choice == "cloud") }) { Text("Uebernehmen") }
+                        },
+                        dismissButton = { TextButton(onClick = { notenVm.resolveConflict(false) }) { Text("Lokal behalten") } },
+                    )
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun SyncOption(label: String, selected: Boolean, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(2.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(12.dp),
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium)
     }
 }

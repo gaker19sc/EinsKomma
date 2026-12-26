@@ -16,6 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
@@ -23,11 +24,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -40,14 +43,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.kael.notenapp.export.PdfExport
+import com.kael.notenapp.sync.SyncStore
 import com.google.gson.GsonBuilder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Locale
 
 @Composable
 fun SettingsScreen(vm: NotenViewModel, onBack: () -> Unit, onOpenLogin: () -> Unit) {
     val data by vm.data.collectAsState()
     val state by vm.state.collectAsState()
+    val syncState by vm.sync.collectAsState()
     val session = state.session
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -66,6 +73,10 @@ fun SettingsScreen(vm: NotenViewModel, onBack: () -> Unit, onOpenLogin: () -> Un
             snackbarHostState.showSnackbar(if (ok) "PDF exportiert" else "PDF-Export fehlgeschlagen")
         }
     }
+
+    var showSyncDialog by remember { mutableStateOf(false) }
+    var syncMail by remember { mutableStateOf("") }
+    var syncPass by remember { mutableStateOf("") }
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -113,6 +124,52 @@ fun SettingsScreen(vm: NotenViewModel, onBack: () -> Unit, onOpenLogin: () -> Un
                 if (state.loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Konto & Sync (Cloud)", style = MaterialTheme.typography.titleMedium)
+                if (syncState.email == null) {
+                    Text("Nicht angemeldet. Noten bleiben nur lokal im Browser/Storage.")
+                    Button(onClick = { showSyncDialog = true }, modifier = Modifier.fillMaxWidth()) { Text("Anmelden") }
+                } else {
+                    Text(syncState.email!!)
+                    val lp = SyncStore.lastPush(context)
+                    Text(if (lp > 0) "Zuletzt syncen: " + SimpleDateFormat("dd.MM. HH:mm", Locale.GERMANY).format(java.util.Date(lp)) else "Noch nicht syncen")
+                    Button(onClick = { vm.syncNow() }, enabled = !syncState.busy, modifier = Modifier.fillMaxWidth()) { Text(if (syncState.busy) "Syncen..." else "Jetzt syncen") }
+                    OutlinedButton(onClick = { vm.logoutSync() }, modifier = Modifier.fillMaxWidth()) { Text("Abmelden") }
+                }
+                syncState.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+        }
+
+        if (showSyncDialog) {
+            AlertDialog(
+                onDismissRequest = { showSyncDialog = false },
+                title = { Text("Konto") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Noten werden dann online gespeichert und zwischen Web und Android synchronisiert.", style = MaterialTheme.typography.bodySmall)
+                        OutlinedTextField(value = syncMail, onValueChange = { syncMail = it }, label = { Text("E-Mail") }, singleLine = true)
+                        OutlinedTextField(value = syncPass, onValueChange = { syncPass = it }, label = { Text("Passwort") }, singleLine = true)
+                    }
+                },
+                confirmButton = {
+                    Button(onClick = {
+                        showSyncDialog = false
+                        vm.loginSync(syncMail, syncPass)
+                    }, enabled = !syncState.busy) { Text("Login") }
+                },
+                dismissButton = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = {
+                            showSyncDialog = false
+                            vm.signupSync(syncMail, syncPass)
+                        }, enabled = !syncState.busy) { Text("Registrieren") }
+                        TextButton(onClick = { showSyncDialog = false }) { Text("Abbrechen") }
+                    }
+                },
+            )
         }
 
         Card(modifier = Modifier.fillMaxWidth()) {
