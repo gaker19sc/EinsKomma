@@ -1,6 +1,7 @@
 package com.kael.notenapp.ui
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -11,12 +12,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -26,16 +29,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -49,9 +48,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -60,7 +56,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -68,9 +63,8 @@ import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.drop
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
@@ -89,7 +83,17 @@ import com.kael.notenapp.model.effectiveIconId
 import com.kael.notenapp.model.subjectIconRes
 import com.kael.notenapp.storage.GradeStore
 
-private val SORT_MODES = listOf("custom" to "Eigene", "az" to "A–Z", "za" to "Z–A", "gAsc" to "Note ↑", "gDesc" to "Note ↓")
+private val SORT_MODES = listOf("az" to "A–Z", "za" to "Z–A", "gAsc" to "Note ↑", "gDesc" to "Note ↓")
+
+@Composable
+private fun SegmentItem(modifier: Modifier, selected: Boolean, label: String, onClick: () -> Unit) {
+    Box(
+        modifier = modifier.background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent).clickable(onClick = onClick).padding(vertical = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+    }
+}
 
 @Composable
 fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfYear?) -> Unit, onOpenSubject: (String, HalfYear?) -> Unit, onOpenSettings: () -> Unit, onImportUntis: () -> Unit) {
@@ -117,9 +121,8 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
     var yearMenuOpen by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
     var legacyYearChoice by remember { mutableStateOf(GradeStore.isLegacyFile(ctx)) }
-    var sortMode by remember { mutableStateOf("custom") }
+    var sortMode by remember { mutableStateOf("az") }
     var sortMenuOpen by remember { mutableStateOf(false) }
-    var rearranging by remember { mutableStateOf(false) }
 
     // Pager: Seite 0 = H1, 1 = H2, 2 = Ende; Wischen wechselt das Halbjahr.
     // Startet direkt auf der aktiven Seite: kein Flash des anderen Halbjahrs beim Re-Entry.
@@ -150,10 +153,10 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 8.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).alpha(if (rearranging) 0.4f else 1f), verticalAlignment = Alignment.CenterVertically) {
+            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Jahrgang $activeYear", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Box {
-                    IconButton(onClick = { if (!rearranging) yearMenuOpen = true }) { Icon(Icons.Default.ArrowDropDown, contentDescription = "Jahrgangsstufe wählen") }
+                    IconButton(onClick = { yearMenuOpen = true }) { Icon(Icons.Default.ArrowDropDown, contentDescription = "Jahrgangsstufe wählen") }
                     DropdownMenu(expanded = yearMenuOpen, onDismissRequest = { yearMenuOpen = false }) {
                         for (y in GradeStore.YEARS) {
                             DropdownMenuItem(
@@ -169,7 +172,7 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
                     }
                 }
                 Spacer(Modifier.weight(1f))
-                IconButton(onClick = { if (!rearranging) onOpenSettings() }) { Icon(Icons.Default.Settings, contentDescription = "Einstellungen") }
+                IconButton(onClick = { onOpenSettings() }) { Icon(Icons.Default.Settings, contentDescription = "Einstellungen") }
             }
 
             if (legacyYearChoice) {
@@ -202,8 +205,8 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
                 val pageOverallColor = pageOverall?.let { gradeColor(it, dark, pageScale) } ?: Color.Unspecified
                 Column(modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val listState = rememberLazyListState()
-                LaunchedEffect(sortMode) { listState.scrollToItem(0); if (sortMode != "custom") rearranging = false }
-                Card(modifier = Modifier.fillMaxWidth().alpha(if (rearranging) 0.4f else 1f).clickable { if (!rearranging) { detailsHalf = half; showSchnittDetails = true } }) {
+                LaunchedEffect(sortMode) { listState.scrollToItem(0) }
+                Card(modifier = Modifier.fillMaxWidth().clickable { detailsHalf = half; showSchnittDetails = true }) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(if (pageEnde) "Jahresschnitt" else if (half == HalfYear.H1) "Halbjahr 1" else "Halbjahr 2", style = MaterialTheme.typography.titleMedium)
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -212,13 +215,17 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
                     }
                 }
 
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Box {
-                        OutlinedButton(onClick = { if (!rearranging) sortMenuOpen = true }) {
-                            Text(SORT_MODES.first { it.first == sortMode }.second, style = MaterialTheme.typography.labelLarge)
-                            Icon(Icons.Default.ArrowDropDown, contentDescription = "Sortierung wählen", modifier = Modifier.size(20.dp))
+                        Row(
+                            modifier = Modifier.padding(horizontal = 2.dp).clickable { sortMenuOpen = true },
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(SORT_MODES.first { it.first == sortMode }.second, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+                            Icon(Icons.Default.ArrowDropDown, contentDescription = "Sortierung wählen", modifier = Modifier.size(16.dp))
                         }
-                        DropdownMenu(expanded = sortMenuOpen && !rearranging, onDismissRequest = { sortMenuOpen = false }) {
+                        DropdownMenu(expanded = sortMenuOpen, onDismissRequest = { sortMenuOpen = false }) {
                             for ((mode, label) in SORT_MODES) {
                                 DropdownMenuItem(
                                     text = { Row(verticalAlignment = Alignment.CenterVertically) { Text(label, modifier = Modifier.weight(1f)); if (mode == sortMode) Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp)) } },
@@ -226,9 +233,6 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
                                 )
                             }
                         }
-                    }
-                    if (sortMode == "custom") {
-                        IconButton(onClick = { rearranging = !rearranging }) { Icon(if (rearranging) Icons.Default.Close else Icons.Default.Edit, contentDescription = "Reihenfolge bearbeiten") }
                     }
                 }
                 val displayValue = { s: Subject ->
@@ -243,9 +247,8 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
                     "za" -> subjects.sortedByDescending { it.name.lowercase() }
                     "gAsc" -> subjects.sortedWith(compareBy({ quality(it) == null }, { quality(it) ?: 0.0 }))
                     "gDesc" -> subjects.sortedWith(compareBy({ quality(it) == null }, { -(quality(it) ?: 0.0) }))
-                    else -> vm.subjectsInOrder(subjects)
+                    else -> subjects.sortedBy { it.name.lowercase() }
                 }
-                val dragStepPx = with(LocalDensity.current) { 76.dp.toPx() }
 
                 if (subjects.isEmpty()) {
                     Button(onClick = onImportUntis, enabled = !state.loading, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
@@ -254,34 +257,14 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
                 }
                 LazyColumn(state = listState, modifier = Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(sortedSubjects, key = { it.id }) { subject ->
-                        val canDrag = sortMode == "custom" && rearranging
-                        var dragY by remember(subject.id) { mutableFloatStateOf(0f) }
                         val entries = entriesBySubject[subject.id].orEmpty()
                         val final = if (pageEnde) GradeCalc.yearFinal(subject, entries) else GradeCalc.halfFinal(subject, entries, half)
                         Card(modifier = Modifier.fillMaxWidth()
-                            .offset(y = if (canDrag) dragY.dp else 0.dp)
                             .combinedClickable(
-                                onClick = { if (!rearranging) onOpenSubject(subject.id, selectedHalf) },
-                                onLongClick = if (canDrag) null else ({ contextMenuSubjectId = subject.id }),
-                            )
-                            .then(if (canDrag) Modifier.pointerInput(subject.id) {
-                                detectDragGesturesAfterLongPress(
-                                    onDrag = { change, amount -> change.consume(); dragY += amount.y },
-                                    onDragEnd = {
-                                        if (Math.abs(dragY) >= 12f) {
-                                            vm.moveSubject(subject.id, (sortedSubjects.indexOf(subject) + Math.round(dragY / dragStepPx)).coerceIn(0, sortedSubjects.lastIndex))
-                                        }
-                                        dragY = 0f
-                                    },
-                                    onDragCancel = { dragY = 0f },
-                                )
-                            } else Modifier)) {
+                                onClick = { onOpenSubject(subject.id, selectedHalf) },
+                                onLongClick = { contextMenuSubjectId = subject.id },
+                            )) {
                             Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (rearranging) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        repeat(2) { Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) { repeat(3) { Box(Modifier.size(4.dp).background(Color.Gray.copy(alpha = 0.55f), CircleShape)) } } }
-                                    }
-                                }
                                 Image(
                                     painter = painterResource(subjectIconRes(effectiveIconId(subject))),
                                     contentDescription = null,
@@ -312,13 +295,17 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
             }
 
             Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.weight(1f).alpha(if (rearranging) 0.4f else 1f)) {
-                    SegmentedButton(selected = !showEnde && selectedHalf == HalfYear.H1, onClick = { if (!rearranging) { onHalfChange(HalfYear.H1); vm.setEntryHalf(HalfYear.H1) } }, shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3)) { Text("H1") }
-                    SegmentedButton(selected = !showEnde && selectedHalf == HalfYear.H2, onClick = { if (!rearranging) { onHalfChange(HalfYear.H2); vm.setEntryHalf(HalfYear.H2) } }, shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3)) { Text("H2") }
-                    SegmentedButton(selected = showEnde, onClick = { if (!rearranging) onHalfChange(null) }, shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3)) { Text("Ende") }
+                Row(
+                    modifier = Modifier.weight(1f).border(1.dp, MaterialTheme.colorScheme.outline, CircleShape).clip(CircleShape),
+                ) {
+                    SegmentItem(modifier = Modifier.weight(1f), selected = !showEnde && selectedHalf == HalfYear.H1, label = "H1", onClick = { onHalfChange(HalfYear.H1); vm.setEntryHalf(HalfYear.H1) })
+                    Box(Modifier.width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outline))
+                    SegmentItem(modifier = Modifier.weight(1f), selected = !showEnde && selectedHalf == HalfYear.H2, label = "H2", onClick = { onHalfChange(HalfYear.H2); vm.setEntryHalf(HalfYear.H2) })
+                    Box(Modifier.width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outline))
+                    SegmentItem(modifier = Modifier.weight(1f), selected = showEnde, label = "Ende", onClick = { onHalfChange(null) })
                 }
-                if (!showEnde || rearranging) {
-                    FloatingActionButton(onClick = { if (rearranging) rearranging = false else { addName = ""; addTeacher = ""; showAddDialog = true } }) { Icon(if (rearranging) Icons.Default.Check else Icons.Default.Add, contentDescription = if (rearranging) "Fertig" else "Fach hinzufügen") }
+                if (!showEnde) {
+                    FloatingActionButton(onClick = { addName = ""; addTeacher = ""; showAddDialog = true }) { Icon(Icons.Default.Add, contentDescription = "Fach hinzufügen") }
                 }
             }
         }

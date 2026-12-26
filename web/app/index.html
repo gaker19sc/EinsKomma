@@ -78,8 +78,6 @@
   .subject-card .names { flex: 1; min-width: 0; }
   .subject-card .val { text-align: right; font-weight: 700; font-size: 17px; }
   .subject-card .val .calc { display: block; font-size: 12px; font-weight: 400; color: var(--on-var); }
-.drag-handle { display: grid; grid-template-columns: repeat(3, 4px); gap: 3px; flex: none; }
-.drag-handle span { width: 4px; height: 4px; border-radius: 50%; background: var(--on-var); opacity: .55; }
 
   /* Segmented + FAB */
   .bottombar { position: sticky; bottom: 0; margin-top: auto; z-index: 20; background: var(--bg); display: flex; align-items: center; gap: 10px; padding: 8px 6px calc(8px + env(safe-area-inset-bottom)); }
@@ -337,7 +335,7 @@ function persist() { localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); }
 /* ---------- Supabase sync ---------- */
 const SB_URL = "https://yhveimuirbohlnqyljvg.supabase.co";
 const SB_KEY = "sb_publishable_IYhjY7n78Wp6zfCizur_sg_OoPh3SzX";
-let sbUser = null, sbTok = null, pushTimer = null;
+let sbUser = null, sbTok = null, pushTimer = null, syncExpired = false;
 const SB_SESS = "ekSyncSession";
 function sbH(tok) { return { apikey: SB_KEY, "Content-Type": "application/json", Authorization: "Bearer " + (tok || SB_KEY) }; }
 function sbStore(s) { sbTok = s; localStorage.setItem(SB_SESS, JSON.stringify(s)); }
@@ -363,7 +361,7 @@ async function sbRestore() {
   let u = await fetch(SB_URL + "/auth/v1/user", { headers: sbH(tok) });
   if (u.status === 401) {
     const rr = await fetch(SB_URL + "/auth/v1/token?grant_type=refresh_token", { method: "POST", headers: sbH(), body: JSON.stringify({ refresh_token: s.refresh }) });
-    if (!rr.ok) { if (rr.status === 400 || rr.status === 401) sbClear(); return null; }
+    if (!rr.ok) { if (rr.status === 400 || rr.status === 401) { sbClear(); syncExpired = true; } return null; }
     const nj = await rr.json(); tok = nj.access_token; sbStore({ access: tok, refresh: nj.refresh_token, exp: nj.expires_at });
     u = await fetch(SB_URL + "/auth/v1/user", { headers: sbH(tok) });
   }
@@ -376,7 +374,7 @@ async function sbRefreshTok() {
   let s = null; try { s = JSON.parse(localStorage.getItem(SB_SESS) || "null"); } catch {}
   if (!s || !s.refresh) return null;
   const rr = await fetch(SB_URL + "/auth/v1/token?grant_type=refresh_token", { method: "POST", headers: sbH(), body: JSON.stringify({ refresh_token: s.refresh }) });
-  if (!rr.ok) { if (rr.status === 400 || rr.status === 401) sbClear(); return null; }
+  if (!rr.ok) { if (rr.status === 400 || rr.status === 401) { sbClear(); syncExpired = true; } return null; }
   const nj = await rr.json(); sbStore({ access: nj.access_token, refresh: nj.refresh_token, exp: nj.expires_at });
   return nj.access_token;
 }
@@ -398,7 +396,7 @@ async function pushRemote() {
     let r = await fetch(SB_URL + "/rest/v1/grade_store", { method: "POST", headers: Object.assign(sbH(sbTok.access), { Prefer: "resolution=merge-duplicates,return=minimal" }), body: JSON.stringify([{ user_id: sbUser.id, data: store, updated_at: new Date().toISOString() }]) });
     if (r.status === 401) { const t2 = await sbRefreshTok(); if (t2) r = await fetch(SB_URL + "/rest/v1/grade_store", { method: "POST", headers: Object.assign(sbH(t2), { Prefer: "resolution=merge-duplicates,return=minimal" }), body: JSON.stringify([{ user_id: sbUser.id, data: store, updated_at: new Date().toISOString() }]) }); }
     if (!r.ok) { toast("Sync fehlgeschlagen: HTTP " + r.status); return; }
-    store.syncMeta = { ...(store.syncMeta || {}), lastPush: Date.now() };
+    store.syncMeta = { ...(store.syncMeta || {}), lastPush: Date.now(), lastSeen: Date.now() };
     persist();
   } catch (e) { toast("Sync fehlgeschlagen: " + e.message); }
 }
@@ -454,10 +452,12 @@ async function afterLogin() {
   render();
 }
 const EMAIL_OK = (m) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m);
-function openLogin(mode, mail) {
+function openLogin(mode, mail, note) {
   closeDialog();
+  const noteHtml = note ? `<p class="small" style="color:var(--error)">${esc(note)}</p>` : "";
   if (mode === "up") {
     dialog(`<h3>Registrieren</h3>
+      ${noteHtml}
       <p class="small muted">Konto erstellen. Passwort bitte zur Sicherheit zweimal eingeben.</p>
       <label class="field-label">E-Mail</label><input class="field" id="li-mail" type="email" autocomplete="email">
       <label class="field-label">Passwort</label><input class="field" id="li-pass" type="password" autocomplete="new-password">
@@ -479,6 +479,7 @@ function openLogin(mode, mail) {
     };
   } else {
     dialog(`<h3>Anmelden</h3>
+      ${noteHtml}
       <p class="small muted">Noten werden dann online gespeichert und zwischen Web und Android synchronisiert. Ohne Konto bleibt alles nur lokal im Browser.</p>
       <label class="field-label">E-Mail</label><input class="field" id="li-mail" type="email" autocomplete="email">
       <label class="field-label">Passwort</label><input class="field" id="li-pass" type="password" autocomplete="current-password">
@@ -510,7 +511,7 @@ function mut(fn) { const d = currentData(); fn(d); saveCurrent(d); render(); if 
 function uid() { return crypto.randomUUID ? crypto.randomUUID() : "id-" + Date.now() + "-" + Math.random().toString(36).slice(2); }
 
 /* ---------- App state ---------- */
-const S = { screen: "home", subjectId: null, half: currentData().entryHalf ?? "H1", yearMenu: false, sortMode: "custom", rearranging: false };
+const S = { screen: "home", subjectId: null, half: currentData().entryHalf ?? "H1", yearMenu: false, sortMode: "az" };
 
 const $ = (sel) => document.querySelector(sel);
 const app = $("#app");
@@ -544,7 +545,7 @@ function notesPickerHtml(selected, scale) {
   return `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0">${steps.map((st, i) => `<button class="${selected != null && Math.abs(selected - st[0]) < 1e-6 ? "btn" : "btn outline"} note-chip" data-step="${i}"${i === steps.length - 1 ? ' style="grid-column:2"' : ""}>${st[1]}</button>`).join("")}</div>`;
 }
 
-const SORT_MODES = [["custom", "Eigene"], ["az", "A–Z"], ["za", "Z–A"], ["gAsc", "Note ↑"], ["gDesc", "Note ↓"]];
+const SORT_MODES = [["az", "A-Z"], ["za", "Z-A"], ["gAsc", "Note ↑"], ["gDesc", "Note ↓"]];
 function customOrdered(subjects) {
   let ids = []; try { ids = JSON.parse(localStorage.getItem("ekSortOrder") || "[]"); } catch {}
   const out = ids.map(id => subjects.find(s => s.id === id)).filter(Boolean);
@@ -577,7 +578,7 @@ function renderHome() {
   else list = customOrdered(subjects);
 
   app.innerHTML = `
-    <div class="header" ${S.rearranging ? 'style="opacity:.4"' : ""}>
+    <div class="header">
       <span class="brand">Jahrgang ${store.activeYear}</span>
       <button class="icon-btn" id="year-btn" title="Jahrgangsstufe wählen">${ui("chevron", 22)}</button>
       <span class="grow"></span>
@@ -585,13 +586,12 @@ function renderHome() {
     </div>
     <div class="pager" id="pager">
       <div class="slide" style="display:flex;flex-direction:column;gap:10px;flex:1">
-        <div class="card" id="schnitt-card" style="cursor:pointer;${S.rearranging ? "opacity:.4" : ""}">
+        <div class="card" id="schnitt-card" style="cursor:pointer">
           <div class="title" style="font-size:15px">${showEnde ? "Jahresschnitt" : half === "H1" ? "Halbjahr 1" : "Halbjahr 2"}</div>
           <div class="display" style="color:${overall != null ? gradeColor(overall, pageScale) : "var(--on-var)"}">${overall != null ? GradeCalc.formatOverallForScale(overall, pageScale) : "-"}</div>
         </div>
         <div class="row" id="sort-row" style="gap:6px;align-items:center;position:relative">
-          <button class="btn outline" id="sort-btn" style="font-size:12px;padding:5px 12px">${SORT_MODES.find(([m]) => m === S.sortMode)[1]} ${ui("chevron", 14)}</button>
-          ${S.sortMode === "custom" ? `<button class="icon-btn" id="sort-edit" title="Reihenfolge bearbeiten">${ui("edit", 18)}</button>` : ""}
+          <button id="sort-btn" style="background:none;border:none;padding:2px 0;font-size:13px;font-weight:600;color:var(--on-surface);display:flex;align-items:center;gap:3px">${SORT_MODES.find(([m]) => m === S.sortMode)[1]} ${ui("chevron", 14)}</button>
         </div>
         ${list.map(s => {
           const f = d.entries.filter(e => e.subjectId === s.id);
@@ -599,7 +599,6 @@ function renderHome() {
           const val = ov != null ? ov : (showEnde ? GradeCalc.yearFinal(s, f) : GradeCalc.halfFinal(s, f, half));
           const comp = showEnde ? GradeCalc.computedYear(s, f) : GradeCalc.computedHalf(s, f, half);
           return `<div class="card subject-card" data-subject="${s.id}">
-            ${S.rearranging ? `<div class="drag-handle"><span></span><span></span><span></span><span></span><span></span><span></span></div>` : ""}
             <div class="icon">${svg(effectiveIconId(s), 32)}</div>
             <div class="names"><div class="title" style="font-size:15px">${esc(s.name)}</div>${s.teacherName ? `<div class="small muted">${esc(s.teacherName)}</div>` : ""}</div>
             <div class="val" style="color:${val != null ? gradeColor(val, s.scale) : "var(--on-var)"}">${val != null ? GradeCalc.formatNote(val, s.scale) : "-"}${(s.scale === "NOTES_6" ? comp != null : ov != null && comp != null) ? `<span class="calc">(${s.scale === "NOTES_6" ? GradeCalc.formatNoteDecimal(comp) : GradeCalc.format(comp)})</span>` : ""}</div>
@@ -609,64 +608,43 @@ function renderHome() {
       </div>
     </div>
     <div class="bottombar">
-      <div class="segmented" ${S.rearranging ? 'style="opacity:.4"' : ""}>
+      <div class="segmented">
         <button data-half="H1" class="${!showEnde && half === "H1" ? "sel" : ""}">H1</button>
         <button data-half="H2" class="${!showEnde && half === "H2" ? "sel" : ""}">H2</button>
         <button data-half="ende" class="${showEnde ? "sel" : ""}">Ende</button>
       </div>
-      ${(!showEnde || S.rearranging) ? `<button class="fab" id="add-subject" title="${S.rearranging ? "Fertig" : "Fach hinzufügen"}">${S.rearranging ? ui("check", 26) : ui("plus", 26)}</button>` : ""}
+      ${!showEnde ? `<button class="fab" id="add-subject" title="Fach hinzufügen">${ui("plus", 26)}</button>` : ""}
     </div>`;
 
-  $("#year-btn").onclick = (e) => { e.stopPropagation(); if (S.rearranging) return; toggleYearMenu(); };
-  $("#settings-btn").onclick = () => { if (S.rearranging) return; closeYearMenu(); S.screen = "settings"; render(); };
-  app.querySelectorAll(".segmented button").forEach(b => b.onclick = () => { if (S.rearranging) return; setHalf(b.dataset.half === "ende" ? null : b.dataset.half); });
-  const fab = $("#add-subject"); if (fab) fab.onclick = () => { if (S.rearranging) { S.rearranging = false; render(); window.scrollTo({ top: 0 }); } else addSubjectDialog(); };
-  $("#schnitt-card").onclick = () => { if (!S.rearranging) schnittDetails(half); };
+  $("#year-btn").onclick = (e) => { e.stopPropagation(); toggleYearMenu(); };
+  $("#settings-btn").onclick = () => { closeYearMenu(); S.screen = "settings"; render(); };
+  app.querySelectorAll(".segmented button").forEach(b => b.onclick = () => setHalf(b.dataset.half === "ende" ? null : b.dataset.half));
+  const fab = $("#add-subject"); if (fab) fab.onclick = addSubjectDialog;
+  $("#schnitt-card").onclick = () => schnittDetails(half);
   $("#sort-btn").onclick = (e) => { e.stopPropagation(); toggleSortMenu(); };
-  const sortEdit = $("#sort-edit"); if (sortEdit) sortEdit.onclick = () => { S.rearranging = !S.rearranging; render(); };
   bindSubjectCards();
   bindSwipe();
 }
 
 function bindSubjectCards() {
-  const canDrag = S.sortMode === "custom" && S.rearranging;
   app.querySelectorAll(".subject-card").forEach(card => {
     const id = card.dataset.subject;
-    let pressTimer = null, longPressed = false, sx = 0, sy = 0, cx = 0, cy = 0, pid = null;
-    let dragging = false, dy = 0;
-    const endDrag = () => { dragging = false; card.style.transform = ""; card.style.zIndex = ""; card.style.touchAction = ""; };
-    const start = (e) => { longPressed = false; dragging = false; dy = 0; sx = cx = e.clientX; sy = cy = e.clientY; pid = e.pointerId;
-      pressTimer = setTimeout(() => {
-        if (canDrag && Math.abs(cx - sx) + Math.abs(cy - sy) > 12) {
-          dragging = true; clearTimeout(pressTimer); pressTimer = null;
-          card.style.touchAction = "none"; card.style.zIndex = 5; card.style.position = "relative";
-          try { card.setPointerCapture(pid); } catch {}
-        } else if (!canDrag) { longPressed = true; subjectMenu(id); }
-      }, 500); };
+    let pressTimer = null, longPressed = false, sx = 0, sy = 0;
+    const start = (e) => { longPressed = false; sx = e.clientX; sy = e.clientY;
+      pressTimer = setTimeout(() => { longPressed = true; subjectMenu(id); }, 500); };
     const cancel = () => clearTimeout(pressTimer);
     card.addEventListener("pointerdown", start);
     card.addEventListener("pointermove", (e) => {
-      cx = e.clientX; cy = e.clientY;
-      if (dragging) { dy = e.clientY - sy; card.style.transform = `translateY(${dy}px)`; return; }
       if (longPressed) return;
       if (Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy) > 8) cancel();
     });
     card.addEventListener("pointerup", (e) => {
       cancel();
-      if (dragging) {
-        endDrag();
-        const rect = card.getBoundingClientRect();
-        const mid = rect.top + rect.height / 2;
-        let target = 0;
-        for (const c of app.querySelectorAll(".subject-card")) { if (c === card) continue; const r = c.getBoundingClientRect(); if (r.top + r.height / 2 < mid) target++; }
-        reorderSubject(id, target);
-        return;
-      }
       const moved = Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy);
-      if (!longPressed && !S.rearranging && !dialogStack.length && moved <= 10) openSubject(id);
+      if (!longPressed && !dialogStack.length && moved <= 10) openSubject(id);
     });
-    card.addEventListener("pointercancel", () => { cancel(); endDrag(); });
-    card.addEventListener("contextmenu", (e) => { e.preventDefault(); if (longPressed || dialogStack.length || canDrag || S.rearranging) return; subjectMenu(id); });
+    card.addEventListener("pointercancel", cancel);
+    card.addEventListener("contextmenu", (e) => { e.preventDefault(); if (longPressed || dialogStack.length) return; subjectMenu(id); });
   });
 }
 
@@ -675,7 +653,7 @@ function bindSwipe() {
   if (!pager) return;
   let sx = null, sy = null;
   const handle = (x, y) => {
-    if (sx == null || S.rearranging) return;
+    if (sx == null) return;
     const dx = x - sx, dy = y - sy;
     sx = null;
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
@@ -705,7 +683,6 @@ function toggleSortMenu() {
 function setSortMode(m) {
   if (S.sortMode === m) return;
   S.sortMode = m;
-  if (m !== "custom") S.rearranging = false;
   render();
   window.scrollTo({ top: 0 });
   const sc = document.getElementById("app"); if (sc) sc.scrollTo({ top: 0 });
@@ -732,7 +709,7 @@ function selectYear(year) {
   if (year === store.activeYear || !YEARS.includes(year)) { S.yearMenu = false; renderHome(); return; }
   saveCurrent(currentData());
   store.activeYear = year; persist();
-  S.yearMenu = false; S.half = currentData().entryHalf ?? "H1";
+  S.yearMenu = false;
   render();
 }
 function openSubject(id) { S.subjectId = id; S.screen = "subject"; render(); }
@@ -991,7 +968,7 @@ function renderSettings() {
   app.innerHTML = `
     <div class="row" style="padding:4px 2px">
       <button class="icon-btn" id="back">${ui("back", 22)}</button>
-      <span class="title" style="font-size:22px">Einstellungen</span><span style="margin-left:auto;font-size:11px;color:var(--muted)">v1.0.11</span>
+      <span class="title" style="font-size:22px">Einstellungen</span><span style="margin-left:auto;font-size:11px;color:var(--muted)">v1.0.12</span>
     </div>
     <div class="card" style="display:flex;flex-direction:column;gap:10px">
       <div class="title" style="font-size:15px">Konto & Sync (Cloud)</div>
@@ -1088,6 +1065,7 @@ function render() {
     if (u) await resolveSync();
   }
   render();
+  if (syncExpired) openLogin("in", "", "Sitzung abgelaufen. Bitte erneut anmelden.");
 })();
 setInterval(async () => {
   if (!sbUser || !sbTok || dialogStack.length) return;
@@ -1096,7 +1074,10 @@ setInterval(async () => {
   const remote = res.remote;
   const ts = remote && remote.updated_at ? new Date(remote.updated_at).getTime() : 0;
   const seen = (store.syncMeta && store.syncMeta.lastSeen) || 0;
-  if (remote && remote.data && remote.data.years && ts > seen) { const data = remote.data; store = { activeYear: data.activeYear, years: data.years, syncMeta: { ...(store.syncMeta||{}), lastSeen: ts } }; persist(); render(); }
+  if (remote && remote.data && remote.data.years && ts > seen) {
+    if (normRoot(remote.data) === normRoot(store)) { store.syncMeta = { ...(store.syncMeta || {}), lastSeen: ts }; persist(); return; }
+    const data = remote.data; store = { activeYear: data.activeYear, years: data.years, syncMeta: { ...(store.syncMeta||{}), lastSeen: ts } }; persist(); render();
+  }
 }, 5000);
 </script>
 </body>
