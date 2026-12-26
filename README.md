@@ -27,7 +27,11 @@ Dark Mode mit Beispieldaten (siehe [`example_noten.json`](example_noten.json)):
 
 ## Datenschutz
 
-Alle Daten (Fächer, Noten, Untis-Session) liegen ausschließlich lokal auf dem Gerät. Es gibt keinen eigenen Server und kein Konto. Die App spricht ausschließlich die Untis-API deiner Schule an, sobald du dich einloggst.
+Noten, Fächer und Untis-Session liegen standardmäßig lokal auf dem Gerät bzw. im Browser-Speicher. Mit optionalem App-Login (E-Mail + Passwort) werden die Noten zusätzlich in Supabase gespeichert und zwischen Android und Web synchronisiert. Die App spricht ausschließlich die Untis-API deiner Schule an, sobald du dich einloggst.
+
+## Lizenz
+
+[CC BY-NC 4.0](LICENSE) — du darfst die App modifyen und weitergeben, auch kommerziell genutzte Derivate sind ausgeschlossen (NonCommercial).
 
 ## Build
 

@@ -328,41 +328,71 @@ function persist() { localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); }
 /* ---------- Supabase sync ---------- */
 const SB_URL = "https://yhveimuirbohlnqyljvg.supabase.co";
 const SB_KEY = "sb_publishable_IYhjY7n78Wp6zfCizur_sg_OoPh3SzX";
-let sb = null, sbUser = null, pushTimer = null;
-async function sbInit() {
-  if (sb) return sb;
-  try { const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2"); sb = createClient(SB_URL, SB_KEY); } catch { sb = null; }
-  return sb;
+let sbUser = null, sbTok = null, pushTimer = null;
+const SB_SESS = "ekSyncSession";
+function sbH(tok) { return { apikey: SB_KEY, "Content-Type": "application/json", Authorization: "Bearer " + (tok || SB_KEY) }; }
+function sbStore(s) { sbTok = s; localStorage.setItem(SB_SESS, JSON.stringify(s)); }
+function sbClear() { sbTok = null; sbUser = null; localStorage.removeItem(SB_SESS); }
+async function sbSignIn(email, pass) {
+  const r = await fetch(SB_URL + "/auth/v1/token?grant_type=password", { method: "POST", headers: sbH(), body: JSON.stringify({ email, password: pass }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) return { error: j.msg || j.message || ("HTTP " + r.status) };
+  sbUser = j.user; sbStore({ access: j.access_token, refresh: j.refresh_token });
+  return { data: j };
 }
+async function sbSignUp(email, pass) {
+  const r = await fetch(SB_URL + "/auth/v1/signup", { method: "POST", headers: sbH(), body: JSON.stringify({ email, password: pass }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) return { error: j.msg || j.message || ("HTTP " + r.status) };
+  if (j.access_token) { sbUser = j.user; sbStore({ access: j.access_token, refresh: j.refresh_token }); }
+  return { data: j };
+}
+async function sbRestore() {
+  let s = null; try { s = JSON.parse(localStorage.getItem(SB_SESS) || "null"); } catch {}
+  if (!s || !s.access) return null;
+  let tok = s.access;
+  let u = await fetch(SB_URL + "/auth/v1/user", { headers: sbH(tok) });
+  if (u.status === 401) {
+    const rr = await fetch(SB_URL + "/auth/v1/token?grant_type=refresh_token", { method: "POST", headers: sbH(), body: JSON.stringify({ refresh_token: s.refresh }) });
+    if (!rr.ok) { sbClear(); return null; }
+    const nj = await rr.json(); tok = nj.access_token; sbStore({ access: tok, refresh: nj.refresh_token });
+    u = await fetch(SB_URL + "/auth/v1/user", { headers: sbH(tok) });
+  }
+  if (!u.ok) { sbClear(); return null; }
+  sbUser = await u.json(); sbTok = { access: tok, refresh: s.refresh };
+  return sbUser;
+}
+async function sbSignOut() { try { await fetch(SB_URL + "/auth/v1/logout", { method: "POST", headers: sbH(sbTok && sbTok.access) }); } catch {} sbClear(); }
 function schedulePush() {
-  if (!sb || !sbUser) return;
+  if (!sbTok || !sbUser) return;
   clearTimeout(pushTimer);
   pushTimer = setTimeout(pushRemote, 800);
 }
 async function pushRemote() {
-  if (!sb || !sbUser) return;
-  const { error } = await sb.from("grade_store").upsert({ user_id: sbUser.id, data: store, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
-  if (error) toast("Sync fehlgeschlagen: " + error.message);
-  else store.syncMeta = { ...(store.syncMeta || {}), lastPush: Date.now() };
+  if (!sbUser || !sbTok) return;
+  try {
+    const r = await fetch(SB_URL + "/rest/v1/grade_store", { method: "POST", headers: Object.assign(sbH(sbTok.access), { Prefer: "resolution=merge-duplicates,return=minimal" }), body: JSON.stringify([{ user_id: sbUser.id, data: store, updated_at: new Date().toISOString() }]) });
+    if (!r.ok) { toast("Sync fehlgeschlagen: HTTP " + r.status); return; }
+    store.syncMeta = { ...(store.syncMeta || {}), lastPush: Date.now() };
+    persist();
+  } catch (e) { toast("Sync fehlgeschlagen: " + e.message); }
 }
 async function pullRemote() {
-  if (!sb || !sbUser) return;
-  const { data, error } = await sb.from("grade_store").select("data, updated_at").eq("user_id", sbUser.id).maybeSingle();
-  if (error) { toast("Sync fehlgeschlagen: " + error.message); return; }
-  const remoteTs = data && data.updated_at ? new Date(data.updated_at).getTime() : 0;
+  const remote = await fetchRemote();
+  const remoteTs = remote && remote.updated_at ? new Date(remote.updated_at).getTime() : 0;
   const localSeen = (store.syncMeta && store.syncMeta.lastSeen) || 0;
-  if (data && data.data && data.data.years && remoteTs > localSeen) {
-    store = data.data; persist(); render();
+  if (remote && remote.data && remote.data.years && remoteTs > localSeen) {
+    store = remote.data; persist(); render();
     store.syncMeta = { ...(store.syncMeta || {}), lastSeen: remoteTs, lastPush: Date.now() };
     persist();
-  } else if (!data) {
+  } else if (!remote) {
     schedulePush();
   }
 }
 function countSubjects(root){ let n=0; for (const y of Object.values((root&&root.years)||{})) n += ((y&&y.subjects)||[]).length; return n; }
 function fmtSync(ms){ if(!ms) return "nie"; return new Date(ms).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}); }
-async function fetchRemote(){ if(!sb||!sbUser) return null; const { data, error } = await sb.from("grade_store").select("data, updated_at").eq("user_id", sbUser.id).maybeSingle(); if(error){ toast("Sync fehlgeschlagen: "+error.message); return null; } return data; }
-function applyRemote(remote){ const ms = Date.parse(remote.updated_at)||0; store = remote.data || store; store.syncMeta = { ...(store.syncMeta||{}), lastPull: Date.now(), localUpdatedAt: ms }; persist(); toast("Cloud-Stand übernommen"); }
+async function fetchRemote(){ if(!sbUser||!sbTok) return null; try { const r = await fetch(SB_URL + "/rest/v1/grade_store?select=data,updated_at&user_id=eq." + sbUser.id, { headers: sbH(sbTok.access) }); if(!r.ok){ toast("Sync fehlgeschlagen: HTTP " + r.status); return null; } const j = await r.json(); return Array.isArray(j) ? j[0] : null; } catch(e){ toast("Sync fehlgeschlagen: " + e.message); return null; } }
+function applyRemote(remote){ const ms = Date.parse(remote.updated_at)||0; store = remote.data || store; store.syncMeta = { ...(store.syncMeta||{}), lastPull: Date.now(), lastSeen: ms, localUpdatedAt: ms }; persist(); toast("Cloud-Stand übernommen"); }
 function conflictDialog(remote, localN, remoteN){
   const localMs = store.syncMeta?.localUpdatedAt || 0;
   const cloudMs = Date.parse(remote.updated_at) || 0;
@@ -387,9 +417,6 @@ async function resolveSync(){
   else if(localN > 0 && remoteN > 0 && JSON.stringify(store) !== JSON.stringify(remote.data)){ conflictDialog(remote, localN, remoteN); }
 }
 async function afterLogin() {
-  if (!sb) return;
-  const { data: { user } } = await sb.auth.getUser();
-  sbUser = user;
   if (sbUser) await resolveSync();
   render();
 }
@@ -404,10 +431,9 @@ function openLogin() {
   const doAuth = async (mode) => {
     const email = $("#li-mail").value.trim(), password = $("#li-pass").value;
     if (!email || !password) return err("E-Mail und Passwort eingeben");
-    const c = await sbInit(); if (!c) return err("Sync gerade nicht verfügbar");
-    const r = mode === "up" ? await c.auth.signUp({ email, password }) : await c.auth.signInWithPassword({ email, password });
-    if (r.error) return err(r.error.message);
-    if (mode === "up" && !r.data.session) { err("Registrierung ok — bitte E-Mail bestätigen"); return; }
+    const r = mode === "up" ? await sbSignUp(email, password) : await sbSignIn(email, password);
+    if (r.error) return err(r.error);
+    if (mode === "up" && !sbTok) { err("Registrierung ok — bitte E-Mail bestätigen"); return; }
     closeDialog(); toast(mode === "up" ? "Konto erstellt" : "Angemeldet");
     await afterLogin();
   };
@@ -837,7 +863,7 @@ function renderSettings() {
     </div>`;
   $("#back").onclick = () => { S.screen = "home"; render(); };
   const accIn = $("#acc-in"); if (accIn) accIn.onclick = openLogin;
-  const accOut = $("#acc-out"); if (accOut) accOut.onclick = async () => { if (sb) await sb.auth.signOut(); sbUser = null; toast("Ausgeloggt"); render(); };
+  const accOut = $("#acc-out"); if (accOut) accOut.onclick = async () => { await sbSignOut(); toast("Ausgeloggt"); render(); };
   $("#exp").onclick = () => {
     const blob = new Blob([JSON.stringify(currentData(), null, 2)], { type: "application/json" });
     const a = document.createElement("a");
@@ -904,7 +930,14 @@ function render() {
   else renderHome();
 }
 render();
-sbInit().then(async () => { if (!sb) return; const { data: { session } } = await sb.auth.getSession(); if (session) { sbUser = session.user; await resolveSync(); render(); } });
+sbRestore().then(async (u) => { if (u) { await resolveSync(); render(); } });
+setInterval(async () => {
+  if (!sbUser || !sbTok) return;
+  const remote = await fetchRemote();
+  const ts = remote && remote.updated_at ? new Date(remote.updated_at).getTime() : 0;
+  const seen = (store.syncMeta && store.syncMeta.lastSeen) || 0;
+  if (remote && remote.data && ts > seen) { store = remote.data; store.syncMeta = { ...(store.syncMeta||{}), lastSeen: ts }; persist(); render(); }
+}, 30000);
 </script>
 </body>
 </html>

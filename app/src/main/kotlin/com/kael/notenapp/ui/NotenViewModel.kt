@@ -141,7 +141,8 @@ class NotenViewModel(private val context: Context) : ViewModel() {
     private fun pushRemote(session: SupaSession) {
         SyncStore.setLocalUpdatedAt(context, System.currentTimeMillis())
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { runCatching { SyncManager.push(context, session) } }
+            val r = withContext(Dispatchers.IO) { runCatching { SyncManager.push(context, session) } }
+            if (r.isFailure) _sync.value = _sync.value.copy(message = "Sync fehlgeschlagen: " + (r.exceptionOrNull()?.message ?: "unbekannt"))
         }
     }
 
@@ -214,8 +215,8 @@ class NotenViewModel(private val context: Context) : ViewModel() {
             val session = SyncStore.load(context)
             if (session != null) {
                 viewModelScope.launch {
-                    withContext(Dispatchers.IO) { runCatching { SyncManager.push(context, session) } }
-                    _sync.value = _sync.value.copy(message = "Lokalen Stand übernommen")
+                    val r = withContext(Dispatchers.IO) { runCatching { SyncManager.push(context, session) } }
+                    _sync.value = _sync.value.copy(message = if (r.isFailure) "Sync fehlgeschlagen: " + (r.exceptionOrNull()?.message ?: "unbekannt") else "Lokalen Stand übernommen")
                 }
             }
         }
@@ -301,7 +302,10 @@ class NotenViewModel(private val context: Context) : ViewModel() {
                 delay(3000)
                 withContext(Dispatchers.IO) {
                     val session = SyncStore.load(context)
-                    if (session != null) runCatching { SyncManager.push(context, session) }
+                    if (session != null) {
+                        val r = runCatching { SyncManager.push(context, session) }
+                        if (r.isFailure) _sync.value = _sync.value.copy(message = "Sync fehlgeschlagen: " + (r.exceptionOrNull()?.message ?: "unbekannt"))
+                    }
                 }
             }
         }
