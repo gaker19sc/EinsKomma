@@ -23,7 +23,7 @@ Dark Mode mit Beispieldaten (siehe [`example_noten.json`](example_noten.json)):
 ![Übersicht Halbjahr 1 mit Fächern und Schnitt](docs/screenshots/home.png)
 ![Fach-Detail: Noten, Gewichtung, Override](docs/screenshots/subject.png)
 ![Ende: Jahresschnitt über beide Halbjahre](docs/screenshots/ende.png)
-![Jahres-Dropdown: 11/12/13](docs/screenshots/years.png)
+![Jahrgangs-Dropdown: 5-13](docs/screenshots/years.png)
 
 ## Datenschutz
 
