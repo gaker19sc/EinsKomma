@@ -117,7 +117,6 @@ private class QrAnalyzer(private val onResult: (String) -> Unit) : ImageAnalysis
                     .addOnSuccessListener { barcodes ->
                         for (barcode in barcodes) {
                             barcode.rawValue?.let { raw ->
-                                Log.d("QrScan", "Decode success: $raw")
                                 onResult(raw)
                             }
                         }
