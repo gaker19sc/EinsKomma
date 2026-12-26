@@ -21,8 +21,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.rememberScrollState
@@ -30,7 +33,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -63,6 +68,7 @@ import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.drop
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
@@ -112,6 +118,8 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
     val ctx = LocalContext.current
     var legacyYearChoice by remember { mutableStateOf(GradeStore.isLegacyFile(ctx)) }
     var sortMode by remember { mutableStateOf("custom") }
+    var sortMenuOpen by remember { mutableStateOf(false) }
+    var rearranging by remember { mutableStateOf(false) }
 
     // Pager: Seite 0 = H1, 1 = H2, 2 = Ende; Wischen wechselt das Halbjahr.
     // Startet direkt auf der aktiven Seite: kein Flash des anderen Halbjahrs beim Re-Entry.
@@ -142,10 +150,10 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 8.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).alpha(if (rearranging) 0.4f else 1f), verticalAlignment = Alignment.CenterVertically) {
                 Text("Jahrgang $activeYear", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Box {
-                    IconButton(onClick = { yearMenuOpen = true }) { Icon(Icons.Default.ArrowDropDown, contentDescription = "Jahrgangsstufe wählen") }
+                    IconButton(onClick = { if (!rearranging) yearMenuOpen = true }) { Icon(Icons.Default.ArrowDropDown, contentDescription = "Jahrgangsstufe wählen") }
                     DropdownMenu(expanded = yearMenuOpen, onDismissRequest = { yearMenuOpen = false }) {
                         for (y in GradeStore.YEARS) {
                             DropdownMenuItem(
@@ -161,7 +169,7 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
                     }
                 }
                 Spacer(Modifier.weight(1f))
-                IconButton(onClick = onOpenSettings) { Icon(Icons.Default.Settings, contentDescription = "Einstellungen") }
+                IconButton(onClick = { if (!rearranging) onOpenSettings() }) { Icon(Icons.Default.Settings, contentDescription = "Einstellungen") }
             }
 
             if (legacyYearChoice) {
@@ -193,7 +201,9 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
                 val pageScale = GradeStore.scaleFor(activeYear)
                 val pageOverallColor = pageOverall?.let { gradeColor(it, dark, pageScale) } ?: Color.Unspecified
                 Column(modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Card(modifier = Modifier.fillMaxWidth().clickable { detailsHalf = half; showSchnittDetails = true }) {
+                val listState = rememberLazyListState()
+                LaunchedEffect(sortMode) { listState.scrollToItem(0); if (sortMode != "custom") rearranging = false }
+                Card(modifier = Modifier.fillMaxWidth().alpha(if (rearranging) 0.4f else 1f).clickable { if (!rearranging) { detailsHalf = half; showSchnittDetails = true } }) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(if (pageEnde) "Jahresschnitt" else if (half == HalfYear.H1) "Halbjahr 1" else "Halbjahr 2", style = MaterialTheme.typography.titleMedium)
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -202,9 +212,23 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
                     }
                 }
 
-                Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for ((mode, label) in SORT_MODES) {
-                        FilterChip(selected = sortMode == mode, onClick = { sortMode = mode }, label = { Text(label, style = MaterialTheme.typography.labelMedium) })
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box {
+                        OutlinedButton(onClick = { if (!rearranging) sortMenuOpen = true }) {
+                            Text(SORT_MODES.first { it.first == sortMode }.second, style = MaterialTheme.typography.labelLarge)
+                            Icon(Icons.Default.ArrowDropDown, contentDescription = "Sortierung wählen", modifier = Modifier.size(20.dp))
+                        }
+                        DropdownMenu(expanded = sortMenuOpen && !rearranging, onDismissRequest = { sortMenuOpen = false }) {
+                            for ((mode, label) in SORT_MODES) {
+                                DropdownMenuItem(
+                                    text = { Row(verticalAlignment = Alignment.CenterVertically) { Text(label, modifier = Modifier.weight(1f)); if (mode == sortMode) Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp)) } },
+                                    onClick = { sortMode = mode; sortMenuOpen = false },
+                                )
+                            }
+                        }
+                    }
+                    if (sortMode == "custom") {
+                        IconButton(onClick = { rearranging = !rearranging }) { Icon(if (rearranging) Icons.Default.Close else Icons.Default.Edit, contentDescription = "Reihenfolge bearbeiten") }
                     }
                 }
                 val displayValue = { s: Subject ->
@@ -213,11 +237,12 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
                     val ov = if (pageEnde) s.finaleOverride else if (half == HalfYear.H1) s.overrideH1 else s.overrideH2
                     ov ?: f
                 }
+                val quality = { s: Subject -> displayValue(s)?.let { v -> if (pageScale == Scale.NOTES_6) -v else v } }
                 val sortedSubjects = when (sortMode) {
                     "az" -> subjects.sortedBy { it.name.lowercase() }
                     "za" -> subjects.sortedByDescending { it.name.lowercase() }
-                    "gAsc" -> subjects.sortedWith(compareBy({ displayValue(it) == null }, { displayValue(it) ?: 0.0 }))
-                    "gDesc" -> subjects.sortedWith(compareBy({ displayValue(it) == null }, { -(displayValue(it) ?: 0.0) }))
+                    "gAsc" -> subjects.sortedWith(compareBy({ quality(it) == null }, { quality(it) ?: 0.0 }))
+                    "gDesc" -> subjects.sortedWith(compareBy({ quality(it) == null }, { -(quality(it) ?: 0.0) }))
                     else -> vm.subjectsInOrder(subjects)
                 }
                 val dragStepPx = with(LocalDensity.current) { 76.dp.toPx() }
@@ -227,24 +252,23 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
                         Text(if (state.loading) "Importiere..." else "Aus Untis importieren")
                     }
                 }
-                LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyColumn(state = listState, modifier = Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(sortedSubjects, key = { it.id }) { subject ->
-                        val isCustom = sortMode == "custom"
+                        val canDrag = sortMode == "custom" && rearranging
                         var dragY by remember(subject.id) { mutableFloatStateOf(0f) }
                         val entries = entriesBySubject[subject.id].orEmpty()
                         val final = if (pageEnde) GradeCalc.yearFinal(subject, entries) else GradeCalc.halfFinal(subject, entries, half)
                         Card(modifier = Modifier.fillMaxWidth()
-                            .offset(y = if (isCustom) dragY.dp else 0.dp)
+                            .offset(y = if (canDrag) dragY.dp else 0.dp)
                             .combinedClickable(
-                                onClick = { onOpenSubject(subject.id, selectedHalf) },
-                                onLongClick = if (isCustom) null else ({ contextMenuSubjectId = subject.id }),
+                                onClick = { if (!rearranging) onOpenSubject(subject.id, selectedHalf) },
+                                onLongClick = if (canDrag) null else ({ contextMenuSubjectId = subject.id }),
                             )
-                            .then(if (isCustom) Modifier.pointerInput(subject.id) {
+                            .then(if (canDrag) Modifier.pointerInput(subject.id) {
                                 detectDragGesturesAfterLongPress(
                                     onDrag = { change, amount -> change.consume(); dragY += amount.y },
                                     onDragEnd = {
-                                        if (Math.abs(dragY) < 12f) contextMenuSubjectId = subject.id
-                                        else {
+                                        if (Math.abs(dragY) >= 12f) {
                                             vm.moveSubject(subject.id, (sortedSubjects.indexOf(subject) + Math.round(dragY / dragStepPx)).coerceIn(0, sortedSubjects.lastIndex))
                                         }
                                         dragY = 0f
@@ -253,6 +277,11 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
                                 )
                             } else Modifier)) {
                             Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (rearranging) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        repeat(2) { Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) { repeat(3) { Box(Modifier.size(4.dp).background(Color.Gray.copy(alpha = 0.55f), CircleShape)) } } }
+                                    }
+                                }
                                 Image(
                                     painter = painterResource(subjectIconRes(effectiveIconId(subject))),
                                     contentDescription = null,
@@ -283,13 +312,13 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
             }
 
             Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.weight(1f)) {
-                    SegmentedButton(selected = !showEnde && selectedHalf == HalfYear.H1, onClick = { onHalfChange(HalfYear.H1); vm.setEntryHalf(HalfYear.H1) }, shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3)) { Text("H1") }
-                    SegmentedButton(selected = !showEnde && selectedHalf == HalfYear.H2, onClick = { onHalfChange(HalfYear.H2); vm.setEntryHalf(HalfYear.H2) }, shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3)) { Text("H2") }
-                    SegmentedButton(selected = showEnde, onClick = { onHalfChange(null) }, shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3)) { Text("Ende") }
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.weight(1f).alpha(if (rearranging) 0.4f else 1f)) {
+                    SegmentedButton(selected = !showEnde && selectedHalf == HalfYear.H1, onClick = { if (!rearranging) { onHalfChange(HalfYear.H1); vm.setEntryHalf(HalfYear.H1) } }, shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3)) { Text("H1") }
+                    SegmentedButton(selected = !showEnde && selectedHalf == HalfYear.H2, onClick = { if (!rearranging) { onHalfChange(HalfYear.H2); vm.setEntryHalf(HalfYear.H2) } }, shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3)) { Text("H2") }
+                    SegmentedButton(selected = showEnde, onClick = { if (!rearranging) onHalfChange(null) }, shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3)) { Text("Ende") }
                 }
-                if (!showEnde) {
-                    FloatingActionButton(onClick = { addName = ""; addTeacher = ""; showAddDialog = true }) { Icon(Icons.Default.Add, contentDescription = "Fach hinzufügen") }
+                if (!showEnde || rearranging) {
+                    FloatingActionButton(onClick = { if (rearranging) rearranging = false else { addName = ""; addTeacher = ""; showAddDialog = true } }) { Icon(if (rearranging) Icons.Default.Check else Icons.Default.Add, contentDescription = if (rearranging) "Fertig" else "Fach hinzufügen") }
                 }
             }
         }

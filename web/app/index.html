@@ -78,6 +78,8 @@
   .subject-card .names { flex: 1; min-width: 0; }
   .subject-card .val { text-align: right; font-weight: 700; font-size: 17px; }
   .subject-card .val .calc { display: block; font-size: 12px; font-weight: 400; color: var(--on-var); }
+.drag-handle { display: grid; grid-template-columns: repeat(3, 4px); gap: 3px; flex: none; }
+.drag-handle span { width: 4px; height: 4px; border-radius: 50%; background: var(--on-var); opacity: .55; }
 
   /* Segmented + FAB */
   .bottombar { position: sticky; bottom: 0; margin-top: auto; z-index: 20; background: var(--bg); display: flex; align-items: center; gap: 10px; padding: 8px 6px calc(8px + env(safe-area-inset-bottom)); }
@@ -508,7 +510,7 @@ function mut(fn) { const d = currentData(); fn(d); saveCurrent(d); render(); if 
 function uid() { return crypto.randomUUID ? crypto.randomUUID() : "id-" + Date.now() + "-" + Math.random().toString(36).slice(2); }
 
 /* ---------- App state ---------- */
-const S = { screen: "home", subjectId: null, half: currentData().entryHalf ?? "H1", yearMenu: false, sortMode: "custom" };
+const S = { screen: "home", subjectId: null, half: currentData().entryHalf ?? "H1", yearMenu: false, sortMode: "custom", rearranging: false };
 
 const $ = (sel) => document.querySelector(sel);
 const app = $("#app");
@@ -571,11 +573,11 @@ function renderHome() {
   let list;
   if (S.sortMode === "az") list = subjects.slice().sort((a, b) => a.name.localeCompare(b.name, "de"));
   else if (S.sortMode === "za") list = subjects.slice().sort((a, b) => b.name.localeCompare(a.name, "de"));
-  else if (S.sortMode === "gAsc" || S.sortMode === "gDesc") list = subjects.slice().sort((a, b) => { const x = dispVal(a), y = dispVal(b); if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return S.sortMode === "gAsc" ? x - y : y - x; });
+  else if (S.sortMode === "gAsc" || S.sortMode === "gDesc") { const q = (s) => { const v = dispVal(s); return v == null ? null : (pageScale === "NOTES_6" ? -v : v); }; list = subjects.slice().sort((a, b) => { const x = q(a), y = q(b); if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return S.sortMode === "gAsc" ? x - y : y - x; }); }
   else list = customOrdered(subjects);
 
   app.innerHTML = `
-    <div class="header">
+    <div class="header" ${S.rearranging ? 'style="opacity:.4"' : ""}>
       <span class="brand">Jahrgang ${store.activeYear}</span>
       <button class="icon-btn" id="year-btn" title="Jahrgangsstufe wählen">${ui("chevron", 22)}</button>
       <span class="grow"></span>
@@ -583,12 +585,13 @@ function renderHome() {
     </div>
     <div class="pager" id="pager">
       <div class="slide" style="display:flex;flex-direction:column;gap:10px;flex:1">
-        <div class="card" id="schnitt-card" style="cursor:pointer">
+        <div class="card" id="schnitt-card" style="cursor:pointer;${S.rearranging ? "opacity:.4" : ""}">
           <div class="title" style="font-size:15px">${showEnde ? "Jahresschnitt" : half === "H1" ? "Halbjahr 1" : "Halbjahr 2"}</div>
           <div class="display" style="color:${overall != null ? gradeColor(overall, pageScale) : "var(--on-var)"}">${overall != null ? GradeCalc.formatOverallForScale(overall, pageScale) : "-"}</div>
         </div>
-        <div class="row" style="gap:6px;overflow-x:auto;padding:2px 0">
-          ${SORT_MODES.map(([m, l]) => `<button class="${S.sortMode === m ? "btn" : "btn outline"}" style="font-size:12px;padding:5px 12px;flex:none" data-sort="${m}">${l}</button>`).join("")}
+        <div class="row" id="sort-row" style="gap:6px;align-items:center;position:relative">
+          <button class="btn outline" id="sort-btn" style="font-size:12px;padding:5px 12px">${SORT_MODES.find(([m]) => m === S.sortMode)[1]} ${ui("chevron", 14)}</button>
+          ${S.sortMode === "custom" ? `<button class="icon-btn" id="sort-edit" title="Reihenfolge bearbeiten">${ui("edit", 18)}</button>` : ""}
         </div>
         ${list.map(s => {
           const f = d.entries.filter(e => e.subjectId === s.id);
@@ -596,6 +599,7 @@ function renderHome() {
           const val = ov != null ? ov : (showEnde ? GradeCalc.yearFinal(s, f) : GradeCalc.halfFinal(s, f, half));
           const comp = showEnde ? GradeCalc.computedYear(s, f) : GradeCalc.computedHalf(s, f, half);
           return `<div class="card subject-card" data-subject="${s.id}">
+            ${S.rearranging ? `<div class="drag-handle"><span></span><span></span><span></span><span></span><span></span><span></span></div>` : ""}
             <div class="icon">${svg(effectiveIconId(s), 32)}</div>
             <div class="names"><div class="title" style="font-size:15px">${esc(s.name)}</div>${s.teacherName ? `<div class="small muted">${esc(s.teacherName)}</div>` : ""}</div>
             <div class="val" style="color:${val != null ? gradeColor(val, s.scale) : "var(--on-var)"}">${val != null ? GradeCalc.formatNote(val, s.scale) : "-"}${(s.scale === "NOTES_6" ? comp != null : ov != null && comp != null) ? `<span class="calc">(${s.scale === "NOTES_6" ? GradeCalc.formatNoteDecimal(comp) : GradeCalc.format(comp)})</span>` : ""}</div>
@@ -605,26 +609,27 @@ function renderHome() {
       </div>
     </div>
     <div class="bottombar">
-      <div class="segmented">
+      <div class="segmented" ${S.rearranging ? 'style="opacity:.4"' : ""}>
         <button data-half="H1" class="${!showEnde && half === "H1" ? "sel" : ""}">H1</button>
         <button data-half="H2" class="${!showEnde && half === "H2" ? "sel" : ""}">H2</button>
         <button data-half="ende" class="${showEnde ? "sel" : ""}">Ende</button>
       </div>
-      ${!showEnde ? `<button class="fab" id="add-subject" title="Fach hinzufügen">${ui("plus", 26)}</button>` : ""}
+      ${(!showEnde || S.rearranging) ? `<button class="fab" id="add-subject" title="${S.rearranging ? "Fertig" : "Fach hinzufügen"}">${S.rearranging ? ui("check", 26) : ui("plus", 26)}</button>` : ""}
     </div>`;
 
-  $("#year-btn").onclick = (e) => { e.stopPropagation(); toggleYearMenu(); };
-  $("#settings-btn").onclick = () => { closeYearMenu(); S.screen = "settings"; render(); };
-  app.querySelectorAll(".segmented button").forEach(b => b.onclick = () => setHalf(b.dataset.half === "ende" ? null : b.dataset.half));
-  const fab = $("#add-subject"); if (fab) fab.onclick = addSubjectDialog;
-  $("#schnitt-card").onclick = () => schnittDetails(half);
-  app.querySelectorAll("[data-sort]").forEach(b => b.onclick = () => { S.sortMode = b.dataset.sort; render(); });
+  $("#year-btn").onclick = (e) => { e.stopPropagation(); if (S.rearranging) return; toggleYearMenu(); };
+  $("#settings-btn").onclick = () => { if (S.rearranging) return; closeYearMenu(); S.screen = "settings"; render(); };
+  app.querySelectorAll(".segmented button").forEach(b => b.onclick = () => { if (S.rearranging) return; setHalf(b.dataset.half === "ende" ? null : b.dataset.half); });
+  const fab = $("#add-subject"); if (fab) fab.onclick = () => { if (S.rearranging) { S.rearranging = false; render(); window.scrollTo({ top: 0 }); } else addSubjectDialog(); };
+  $("#schnitt-card").onclick = () => { if (!S.rearranging) schnittDetails(half); };
+  $("#sort-btn").onclick = (e) => { e.stopPropagation(); toggleSortMenu(); };
+  const sortEdit = $("#sort-edit"); if (sortEdit) sortEdit.onclick = () => { S.rearranging = !S.rearranging; render(); };
   bindSubjectCards();
   bindSwipe();
 }
 
 function bindSubjectCards() {
-  const custom = S.sortMode === "custom";
+  const canDrag = S.sortMode === "custom" && S.rearranging;
   app.querySelectorAll(".subject-card").forEach(card => {
     const id = card.dataset.subject;
     let pressTimer = null, longPressed = false, sx = 0, sy = 0, cx = 0, cy = 0, pid = null;
@@ -632,11 +637,11 @@ function bindSubjectCards() {
     const endDrag = () => { dragging = false; card.style.transform = ""; card.style.zIndex = ""; card.style.touchAction = ""; };
     const start = (e) => { longPressed = false; dragging = false; dy = 0; sx = cx = e.clientX; sy = cy = e.clientY; pid = e.pointerId;
       pressTimer = setTimeout(() => {
-        if (custom && Math.abs(cx - sx) + Math.abs(cy - sy) > 12) {
+        if (canDrag && Math.abs(cx - sx) + Math.abs(cy - sy) > 12) {
           dragging = true; clearTimeout(pressTimer); pressTimer = null;
           card.style.touchAction = "none"; card.style.zIndex = 5; card.style.position = "relative";
           try { card.setPointerCapture(pid); } catch {}
-        } else { longPressed = true; subjectMenu(id); }
+        } else if (!canDrag) { longPressed = true; subjectMenu(id); }
       }, 500); };
     const cancel = () => clearTimeout(pressTimer);
     card.addEventListener("pointerdown", start);
@@ -658,10 +663,10 @@ function bindSubjectCards() {
         return;
       }
       const moved = Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy);
-      if (!longPressed && !dialogStack.length && moved <= 10) openSubject(id);
+      if (!longPressed && !S.rearranging && !dialogStack.length && moved <= 10) openSubject(id);
     });
     card.addEventListener("pointercancel", () => { cancel(); endDrag(); });
-    card.addEventListener("contextmenu", (e) => { e.preventDefault(); if (longPressed || dialogStack.length) return; subjectMenu(id); });
+    card.addEventListener("contextmenu", (e) => { e.preventDefault(); if (longPressed || dialogStack.length || canDrag || S.rearranging) return; subjectMenu(id); });
   });
 }
 
@@ -670,7 +675,7 @@ function bindSwipe() {
   if (!pager) return;
   let sx = null, sy = null;
   const handle = (x, y) => {
-    if (sx == null) return;
+    if (sx == null || S.rearranging) return;
     const dx = x - sx, dy = y - sy;
     sx = null;
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
@@ -684,6 +689,26 @@ function bindSwipe() {
   pager.addEventListener("touchend", (e) => handle(e.changedTouches[0].clientX, e.changedTouches[0].clientY), { passive: true });
   pager.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") { sx = e.clientX; sy = e.clientY; } });
   pager.addEventListener("pointerup", (e) => { if (e.pointerType === "mouse") handle(e.clientX, e.clientY); });
+}
+
+function closeSortMenu() { document.getElementById("sort-menu")?.remove(); }
+function toggleSortMenu() {
+  if (document.getElementById("sort-menu")) { closeSortMenu(); return; }
+  const menu = document.createElement("div");
+  menu.className = "menu"; menu.id = "sort-menu";
+  menu.style.cssText = "top:100%;left:0;margin-top:4px";
+  menu.innerHTML = SORT_MODES.map(([m, l]) => `<button data-sort="${m}"><span class="grow">${l}</span>${m === S.sortMode ? ui("check", 18) : ""}</button>`).join("");
+  document.getElementById("sort-row").appendChild(menu);
+  menu.querySelectorAll("button").forEach(b => b.onclick = (e) => { e.stopPropagation(); closeSortMenu(); setSortMode(b.dataset.sort); });
+  setTimeout(() => document.addEventListener("click", closeSortMenu, { once: true }), 0);
+}
+function setSortMode(m) {
+  if (S.sortMode === m) return;
+  S.sortMode = m;
+  if (m !== "custom") S.rearranging = false;
+  render();
+  window.scrollTo({ top: 0 });
+  const sc = document.getElementById("app"); if (sc) sc.scrollTo({ top: 0 });
 }
 
 function closeYearMenu() { document.querySelector(".menu")?.remove(); S.yearMenu = false; }
@@ -966,7 +991,7 @@ function renderSettings() {
   app.innerHTML = `
     <div class="row" style="padding:4px 2px">
       <button class="icon-btn" id="back">${ui("back", 22)}</button>
-      <span class="title" style="font-size:22px">Einstellungen</span><span style="margin-left:auto;font-size:11px;color:var(--muted)">v1.0.10</span>
+      <span class="title" style="font-size:22px">Einstellungen</span><span style="margin-left:auto;font-size:11px;color:var(--muted)">v1.0.11</span>
     </div>
     <div class="card" style="display:flex;flex-direction:column;gap:10px">
       <div class="title" style="font-size:15px">Konto & Sync (Cloud)</div>
