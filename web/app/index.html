@@ -323,13 +323,76 @@ function loadStore() {
 }
 function persist() { localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); }
 
+/* ---------- Supabase sync ---------- */
+const SB_URL = "https://yhveimuirbohlnqyljvg.supabase.co";
+const SB_KEY = "sb_publishable_IYhjY7n78Wp6zfCizur_sg_OoPh3SzX";
+let sb = null, sbUser = null, pushTimer = null;
+async function sbInit() {
+  if (sb) return sb;
+  try { const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2"); sb = createClient(SB_URL, SB_KEY); } catch { sb = null; }
+  return sb;
+}
+function schedulePush() {
+  if (!sb || !sbUser) return;
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(pushRemote, 800);
+}
+async function pushRemote() {
+  if (!sb || !sbUser) return;
+  const { error } = await sb.from("grade_store").upsert({ user_id: sbUser.id, data: store, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+  if (error) toast("Sync: " + error.message);
+  else store.syncMeta = { ...(store.syncMeta || {}), lastPush: Date.now() };
+}
+async function pullRemote() {
+  if (!sb || !sbUser) return;
+  const { data, error } = await sb.from("grade_store").select("data, updated_at").eq("user_id", sbUser.id).maybeSingle();
+  if (error) { toast("Sync: " + error.message); return; }
+  const remoteTs = data && data.updated_at ? new Date(data.updated_at).getTime() : 0;
+  const localSeen = (store.syncMeta && store.syncMeta.lastSeen) || 0;
+  if (data && data.data && data.data.years && remoteTs > localSeen) {
+    store = data.data; persist(); render();
+    store.syncMeta = { ...(store.syncMeta || {}), lastSeen: remoteTs, lastPush: Date.now() };
+    persist();
+  } else if (!data) {
+    schedulePush();
+  }
+}
+async function afterLogin() {
+  if (!sb) return;
+  const { data: { user } } = await sb.auth.getUser();
+  sbUser = user;
+  if (sbUser) await pullRemote();
+  render();
+}
+function openLogin() {
+  dialog(`<h3>Konto</h3>
+    <p class="small muted">Noten werden dann online gespeichert und zwischen Web und Android synchronisiert. Ohne Konto bleibt alles nur lokal im Browser.</p>
+    <label class="field-label">E-Mail</label><input class="field" id="li-mail" type="email" autocomplete="email">
+    <label class="field-label">Passwort</label><input class="field" id="li-pass" type="password" autocomplete="current-password">
+    <div class="small" id="li-err" style="color:var(--error)"></div>
+    <div class="actions"><button class="btn text" onclick="closeDialog()">Abbrechen</button><button class="btn outline" id="li-up">Registrieren</button><button class="btn" id="li-in">Login</button></div>`);
+  const err = (m) => { $("#li-err").textContent = m; };
+  const doAuth = async (mode) => {
+    const email = $("#li-mail").value.trim(), password = $("#li-pass").value;
+    if (!email || !password) return err("E-Mail und Passwort eingeben");
+    const c = await sbInit(); if (!c) return err("Sync gerade nicht verfügbar");
+    const r = mode === "up" ? await c.auth.signUp({ email, password }) : await c.auth.signInWithPassword({ email, password });
+    if (r.error) return err(r.error.message);
+    if (mode === "up" && !r.data.session) { err("Registrierung ok — bitte E-Mail bestätigen"); return; }
+    closeDialog(); toast(mode === "up" ? "Konto erstellt" : "Angemeldet");
+    await afterLogin();
+  };
+  $("#li-in").onclick = () => doAuth("in");
+  $("#li-up").onclick = () => doAuth("up");
+}
+
 let store = loadStore();
 function currentData() {
   if (!store.years[store.activeYear]) store.years[store.activeYear] = defaultAppData();
   return migrate(store.years[store.activeYear]);
 }
 function saveCurrent(data) { store.years[store.activeYear] = data; persist(); }
-function mut(fn) { const d = currentData(); fn(d); saveCurrent(d); render(); }
+function mut(fn) { const d = currentData(); fn(d); saveCurrent(d); render(); if (sbUser) schedulePush(); }
 function uid() { return crypto.randomUUID ? crypto.randomUUID() : "id-" + Date.now() + "-" + Math.random().toString(36).slice(2); }
 
 /* ---------- App state ---------- */
@@ -724,6 +787,10 @@ function renderSettings() {
       <span class="title" style="font-size:22px">Einstellungen</span>
     </div>
     <div class="card" style="display:flex;flex-direction:column;gap:10px">
+      <div class="title" style="font-size:15px">Konto</div>
+      ${sbUser ? `<div class="small">${esc(sbUser.email)}</div><div class="small muted">Noten werden online gespeichert und synchronisiert.</div><button class="btn outline" id="acc-out">Logout</button>` : `<div class="small muted">Online-Speicher und Sync zwischen Web und Android.</div><button class="btn" id="acc-in">Anmelden / Registrieren</button>`}
+    </div>
+    <div class="card" style="display:flex;flex-direction:column;gap:10px">
       <div class="title" style="font-size:15px">Daten</div>
       <button class="btn" id="exp">Exportieren</button>
       <button class="btn" id="pdf">Als PDF exportieren</button>
@@ -740,6 +807,8 @@ function renderSettings() {
       <a class="btn outline" style="text-align:center;text-decoration:none" href="https://ko-fi.com/gaker19/" target="_blank" rel="noopener">Kauf mir einen Kaffee</a>
     </div>`;
   $("#back").onclick = () => { S.screen = "home"; render(); };
+  const accIn = $("#acc-in"); if (accIn) accIn.onclick = openLogin;
+  const accOut = $("#acc-out"); if (accOut) accOut.onclick = async () => { if (sb) await sb.auth.signOut(); sbUser = null; toast("Ausgeloggt"); render(); };
   $("#exp").onclick = () => {
     const blob = new Blob([JSON.stringify(currentData(), null, 2)], { type: "application/json" });
     const a = document.createElement("a");
@@ -806,6 +875,7 @@ function render() {
   else renderHome();
 }
 render();
+sbInit().then(async () => { if (!sb) return; const { data: { session } } = await sb.auth.getSession(); if (session) { sbUser = session.user; await pullRemote(); render(); } });
 </script>
 </body>
 </html>
