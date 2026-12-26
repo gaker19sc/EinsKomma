@@ -25,6 +25,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -205,7 +206,7 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
                 Column(modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val listState = rememberLazyListState()
                 LaunchedEffect(sortMode) { listState.scrollToItem(0) }
-                Card(modifier = Modifier.fillMaxWidth().clickable { detailsHalf = half; showSchnittDetails = true }) {
+                Card(modifier = Modifier.fillMaxWidth().clickable { detailsHalf = half; showSchnittDetails = true }, shape = RoundedCornerShape(20.dp)) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(if (pageEnde) "Jahresschnitt" else if (half == HalfYear.H1) "Halbjahr 1" else "Halbjahr 2", style = MaterialTheme.typography.titleMedium)
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -262,7 +263,7 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
                             .combinedClickable(
                                 onClick = { onOpenSubject(subject.id, selectedHalf) },
                                 onLongClick = { contextMenuSubjectId = subject.id },
-                            )) {
+                            ), shape = RoundedCornerShape(20.dp)) {
                             Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Image(
                                     painter = painterResource(subjectIconRes(effectiveIconId(subject))),
@@ -298,9 +299,9 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
                     modifier = Modifier.weight(1f).border(1.dp, MaterialTheme.colorScheme.outline, CircleShape).clip(CircleShape),
                 ) {
                     SegmentItem(modifier = Modifier.weight(1f), selected = !showEnde && selectedHalf == HalfYear.H1, label = "H1", onClick = { onHalfChange(HalfYear.H1); vm.setEntryHalf(HalfYear.H1) })
-                    Box(Modifier.width(1.dp).height(44.dp).background(MaterialTheme.colorScheme.outline))
+                    Box(Modifier.width(0.5.dp).height(44.dp).background(MaterialTheme.colorScheme.outline))
                     SegmentItem(modifier = Modifier.weight(1f), selected = !showEnde && selectedHalf == HalfYear.H2, label = "H2", onClick = { onHalfChange(HalfYear.H2); vm.setEntryHalf(HalfYear.H2) })
-                    Box(Modifier.width(1.dp).height(44.dp).background(MaterialTheme.colorScheme.outline))
+                    Box(Modifier.width(0.5.dp).height(44.dp).background(MaterialTheme.colorScheme.outline))
                     SegmentItem(modifier = Modifier.weight(1f), selected = showEnde, label = "Ende", onClick = { onHalfChange(null) })
                 }
                 if (!showEnde) {
