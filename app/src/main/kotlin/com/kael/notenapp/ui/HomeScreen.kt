@@ -349,24 +349,21 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
     if (contextMenuSubjectId != null) {
         val subject = subjects.find { it.id == contextMenuSubjectId }
         if (subject != null) {
-            AlertDialog(
-                onDismissRequest = { contextMenuSubjectId = null },
-                title = { Text(subject.name) },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth().clickable { contextMenuSubjectId = null; editSubjectId = subject.id; editName = subject.name; editTeacher = subject.teacherName ?: ""; editIconId = subject.iconId }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)).clickable { contextMenuSubjectId = null }, contentAlignment = Alignment.Center) {
+                Surface(modifier = Modifier.width(300.dp), shape = RoundedCornerShape(20.dp), tonalElevation = 2.dp, shadowElevation = 8.dp, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                    Column(Modifier.padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(subject.name, modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Row(modifier = Modifier.clickable { contextMenuSubjectId = null; editSubjectId = subject.id; editName = subject.name; editTeacher = subject.teacherName ?: ""; editIconId = subject.iconId }.padding(horizontal = 20.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                             Icon(Icons.Default.Edit, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
                             Text("Bearbeiten", style = MaterialTheme.typography.bodyLarge)
                         }
-                        Row(modifier = Modifier.fillMaxWidth().clickable { contextMenuSubjectId = null; deleteSubjectId = subject.id }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                        Row(modifier = Modifier.clickable { contextMenuSubjectId = null; deleteSubjectId = subject.id }.padding(horizontal = 20.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
                             Text("Löschen", style = MaterialTheme.typography.bodyLarge)
                         }
                     }
-                },
-                confirmButton = {},
-                dismissButton = {},
-            )
+                }
+            }
         }
     }
 

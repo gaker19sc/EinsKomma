@@ -760,8 +760,8 @@ function subjectMenu(id, px, py){
   const d = currentData();
   const s = d.subjects.find(x => x.id === id); if (!s) return;
   dialog(`<h3>${esc(s.name)}</h3>
-    <button class="btn text" style="justify-content:flex-start;gap:10px" id="m-edit">${ui("edit",18)}Bearbeiten</button>
-    <button class="btn text" style="justify-content:flex-start;gap:10px;color:var(--error,#f2b8b5)" id="m-del">${ui("trash",18)}Löschen</button>`);
+    <button class="btn text" style="display:flex;align-items:center;justify-content:flex-start;gap:14px;text-align:left;color:var(--on-surface,#e6e1e6)" id="m-edit">${ui("edit",18)}<span style="position:relative;top:-1px">Bearbeiten</span></button>
+    <button class="btn text" style="display:flex;align-items:center;justify-content:flex-start;gap:14px;text-align:left;color:var(--on-surface,#e6e1e6)" id="m-del">${ui("trash",18)}<span style="position:relative;top:-1px">Löschen</span></button>`);
   $("#m-edit").onclick = () => { closeDialog(); editSubjectDialog(s); };
   $("#m-del").onclick = () => { closeDialog(); deleteSubjectDialog(s); };
 }
