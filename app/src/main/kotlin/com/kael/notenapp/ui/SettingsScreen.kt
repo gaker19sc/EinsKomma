@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.kael.notenapp.export.PdfExport
 import com.kael.notenapp.sync.SyncStore
@@ -162,12 +163,12 @@ fun SettingsScreen(vm: NotenViewModel, onBack: () -> Unit, onOpenLogin: () -> Un
                             style = MaterialTheme.typography.bodySmall,
                         )
                         OutlinedTextField(value = syncMail, onValueChange = { syncMail = it }, label = { Text("E-Mail") }, singleLine = true, isError = syncMail.isNotEmpty() && !emailOk)
-                        OutlinedTextField(value = syncPass, onValueChange = { syncPass = it }, label = { Text("Passwort") }, singleLine = true, isError = syncPass.isNotEmpty() && !passOk)
+                        OutlinedTextField(value = syncPass, onValueChange = { syncPass = it }, label = { Text("Passwort") }, singleLine = true, isError = syncPass.isNotEmpty() && !passOk, visualTransformation = PasswordVisualTransformation())
                         if (syncMode == "up") {
-                            OutlinedTextField(value = syncPass2, onValueChange = { syncPass2 = it }, label = { Text("Passwort wiederholen") }, singleLine = true, isError = syncPass2.isNotEmpty() && syncPass != syncPass2)
+                            OutlinedTextField(value = syncPass2, onValueChange = { syncPass2 = it }, label = { Text("Passwort wiederholen") }, singleLine = true, isError = syncPass2.isNotEmpty() && syncPass != syncPass2, visualTransformation = PasswordVisualTransformation())
                         }
                         if (syncMail.isNotEmpty() && !emailOk) Text("Bitte eine gültige E-Mail-Adresse eingeben", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                        if (syncPass.isNotEmpty() && !passOk) Text("Passwort bitte mindestens 6 Zeichen", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        if (syncMode == "up" && syncPass.isNotEmpty() && !passOk) Text("Passwort bitte mindestens 6 Zeichen", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                         if (syncMode == "up" && syncPass2.isNotEmpty() && syncPass != syncPass2) Text("Die Passwörter sind nicht gleich", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     }
                 },

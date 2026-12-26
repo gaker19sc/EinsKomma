@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -55,7 +56,7 @@ import java.util.concurrent.Executors
 fun LoginScreen(viewModel: LoginViewModel, onLoggedIn: () -> Unit) {
     val state by viewModel.state.collectAsState()
 
-    LaunchedEffect(state.loggedIn) { if (state.loggedIn) onLoggedIn() }
+    LaunchedEffect(state.loggedIn) { if (state.loggedIn && !state.askClass) onLoggedIn() }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -78,7 +79,22 @@ fun LoginScreen(viewModel: LoginViewModel, onLoggedIn: () -> Unit) {
 
             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
-            OutlinedButton(onClick = onLoggedIn) { Text("Ohne Untis weiter") }
+            if (state.askClass) {
+        AlertDialog(
+            onDismissRequest = { },
+            title = { Text("In welche Klasse gehst du?") },
+            text = {
+                Column {
+                    for (y in 5..13) {
+                        OutlinedButton(onClick = { viewModel.confirmClass(y) }, modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) { Text("Jahrgang $y") }
+                    }
+                }
+            },
+            confirmButton = { }
+        )
+    }
+
+    OutlinedButton(onClick = onLoggedIn) { Text("Ohne Untis weiter") }
         }
     }
 }

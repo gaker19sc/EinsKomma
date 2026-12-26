@@ -141,7 +141,8 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
     var yearMenuOpen by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
     var legacyYearChoice by remember { mutableStateOf(GradeStore.isLegacyFile(ctx)) }
-    var sortMode by remember { mutableStateOf("az") }
+    val sortPrefs = ctx.getSharedPreferences("ek_sort", android.content.Context.MODE_PRIVATE)
+    var sortMode by remember { mutableStateOf(sortPrefs.getString("sortMode", "az") ?: "az") }
     var sortMenuOpen by remember { mutableStateOf(false) }
 
     // Pager: Seite 0 = H1, 1 = H2, 2 = Ende; Wischen wechselt das Halbjahr.
@@ -251,7 +252,7 @@ fun HomeScreen(vm: NotenViewModel, selectedHalf: HalfYear?, onHalfChange: (HalfY
                             for ((mode, label) in SORT_MODES) {
                                 DropdownMenuItem(
                                     text = { Row(verticalAlignment = Alignment.CenterVertically) { Text(label, modifier = Modifier.weight(1f)); if (mode == sortMode) Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp)) } },
-                                    onClick = { sortMode = mode; sortMenuOpen = false },
+                                    onClick = { sortMode = mode; sortMenuOpen = false; sortPrefs.edit().putString("sortMode", mode).apply() },
                                 )
                             }
                         }

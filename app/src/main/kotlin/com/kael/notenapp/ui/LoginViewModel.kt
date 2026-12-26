@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kael.notenapp.model.AppData
+import com.kael.notenapp.model.Subject
 import com.kael.notenapp.storage.GradeStore
 import com.kael.notenapp.untis.Import
 import com.kael.notenapp.untis.QrCredentials
@@ -29,6 +30,8 @@ data class LoginUiState(
     val qrParsed: QrCredentials? = null,
     val twoFaNeeded: Boolean = false,
     val loggedIn: Boolean = false,
+    val askClass: Boolean = false,
+    val pendingSubjects: List<Subject> = emptyList(),
 )
 
 class LoginViewModel(private val context: Context) : ViewModel() {
@@ -113,16 +116,24 @@ class LoginViewModel(private val context: Context) : ViewModel() {
         val subjects = Import.subjectsFromTimetable(master, timetable)
 
         GradeStore.update(context) { data ->
-            val existingIds = data.subjects.mapNotNull { it.untisSubjectId }.toSet()
-            for (s in subjects) {
-                if (s.untisSubjectId != null && s.untisSubjectId !in existingIds) {
-                    data.subjects.add(s)
-                }
-            }
-                        data.config = data.config.copy(untisSchool = loginName, untisUser = user)
+            data.config = data.config.copy(untisSchool = loginName, untisUser = user)
         }
 
-        _state.value = _state.value.copy(loggedIn = true, loading = false, error = null)
+        _state.value = _state.value.copy(loggedIn = true, askClass = true, pendingSubjects = subjects, loading = false, error = null)
+    }
+
+    fun confirmClass(year: Int) {
+        GradeStore.setActiveYear(context, year)
+        val subjects = _state.value.pendingSubjects
+        if (subjects.isNotEmpty()) {
+            GradeStore.update(context) { data ->
+                val existingIds = data.subjects.mapNotNull { it.untisSubjectId }.toSet()
+                for (s in subjects) {
+                    if (s.untisSubjectId != null && s.untisSubjectId !in existingIds) data.subjects.add(s)
+                }
+            }
+        }
+        _state.value = _state.value.copy(askClass = false)
     }
 
     private fun launchLogin(block: suspend () -> Unit) {

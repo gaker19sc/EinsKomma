@@ -520,7 +520,7 @@ function mut(fn) { const d = currentData(); fn(d); saveCurrent(d); render(); if 
 function uid() { return crypto.randomUUID ? crypto.randomUUID() : "id-" + Date.now() + "-" + Math.random().toString(36).slice(2); }
 
 /* ---------- App state ---------- */
-const S = { screen: "home", subjectId: null, half: currentData().entryHalf ?? "H1", yearMenu: false, sortMode: "az", homeScroll: 0 };
+const S = { screen: "home", subjectId: null, half: currentData().entryHalf ?? "H1", yearMenu: false, sortMode: localStorage.getItem("ekSortMode") || "az", homeScroll: 0 };
 
 const $ = (sel) => document.querySelector(sel);
 const app = $("#app");
@@ -694,6 +694,7 @@ function toggleSortMenu() {
 function setSortMode(m) {
   if (S.sortMode === m) return;
   S.sortMode = m;
+  localStorage.setItem("ekSortMode", m);
   render();
   window.scrollTo({ top: 0 });
   const sc = document.getElementById("app"); if (sc) sc.scrollTo({ top: 0 });
