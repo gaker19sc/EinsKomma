@@ -1073,6 +1073,7 @@ function render() {
   render();
   if (syncExpired) openLogin("in", "", "Sitzung abgelaufen. Bitte erneut anmelden.");
 })();
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && sbUser && sbTok) pullRemote(); });
 setInterval(async () => {
   if (!sbUser || !sbTok || dialogStack.length) return;
   const res = await fetchRemote(true);
