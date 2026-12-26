@@ -1,12 +1,19 @@
 package com.kael.notenapp
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
+import com.kael.notenapp.BuildConfig
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.LaunchedEffect
@@ -14,8 +21,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.core.content.FileProvider
 import com.kael.notenapp.model.HalfYear
 import com.kael.notenapp.storage.GradeStore
 import com.kael.notenapp.ui.HomeScreen
@@ -25,6 +34,11 @@ import com.kael.notenapp.ui.NotenViewModel
 import com.kael.notenapp.ui.SettingsScreen
 import com.kael.notenapp.ui.SubjectDetailScreen
 import com.kael.notenapp.untis.SessionStore
+import com.kael.notenapp.update.UpdateChecker
+import com.kael.notenapp.update.UpdateInfo
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private val notenVm by lazy { NotenViewModel(applicationContext) }
@@ -82,6 +96,60 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     else -> LoginScreen(loginVm, onLoggedIn = { notenVm.refreshFromStore(); screen = "home" })
+                }
+
+                // Auto-Update: beim Start nach GitHub-Release schauen, APK laden, selbst installieren
+                val scope = rememberCoroutineScope()
+                var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
+                var updateDismissed by remember { mutableStateOf(false) }
+                var downloadProgress by remember { mutableStateOf<Float?>(null) }
+                LaunchedEffect(Unit) {
+                    val latest = withContext(Dispatchers.IO) { UpdateChecker.fetchLatest() }
+                    if (latest != null && UpdateChecker.isNewer(latest.versionName, BuildConfig.VERSION_NAME)) {
+                        updateInfo = latest
+                    }
+                }
+                if (updateInfo != null && !updateDismissed) {
+                    val progress = downloadProgress
+                    if (progress == null) {
+                        AlertDialog(
+                            onDismissRequest = { updateDismissed = true },
+                            title = { Text("Update verfügbar") },
+                            text = { Text("Version ${updateInfo!!.versionName} ist da. Die App lädt das Update herunter und installiert es direkt auf deinem Handy.") },
+                            confirmButton = {
+                                Button(onClick = {
+                                    val info = updateInfo!!
+                                    scope.launch {
+                                        downloadProgress = 0f
+                                        try {
+                                            val file = withContext(Dispatchers.IO) { UpdateChecker.download(applicationContext, info) { downloadProgress = it } }
+                                            val uri: Uri = FileProvider.getUriForFile(applicationContext, "com.kael.notenapp.fileprovider", file)
+                                            val install = Intent(Intent.ACTION_VIEW).apply {
+                                                setDataAndType(uri, "application/vnd.android.package-archive")
+                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            }
+                                            updateDismissed = true
+                                            startActivity(install)
+                                        } catch (e: Exception) {
+                                            downloadProgress = null
+                                            updateDismissed = true
+                                            Toast.makeText(applicationContext, "Update fehlgeschlagen: ${e.message}", Toast.LENGTH_LONG).show()
+                                        }
+                                    }
+                                }) { Text("Update") }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { updateDismissed = true }) { Text("Später") }
+                            },
+                        )
+                    } else {
+                        AlertDialog(
+                            onDismissRequest = { },
+                            title = { Text("Update wird geladen") },
+                            text = { Text("Version ${updateInfo!!.versionName} wird heruntergeladen…") },
+                            confirmButton = { Button(enabled = false, onClick = {}) { Text("Lädt…") } },
+                        )
+                    }
                 }
             }
         }
