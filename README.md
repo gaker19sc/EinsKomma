@@ -44,7 +44,7 @@ Noten, Fächer und Untis-Session liegen standardmäßig lokal auf dem Gerät bzw
 ./gradlew testDebugUnitTest    # Unit-Tests für Notenberechnung
 ```
 
-Benötigt JDK 17+ und Android-SDK. Die Web-Version (`web/app/index.html`, Single-File-HTML) läuft direkt im Browser ohne Build.
+Benötigt JDK 17+ und Android-SDK. Die Web-Version (`web/app/index.html`, Single-File-HTML) läuft direkt im Browser ohne Build. Unter `ios/` liegt ein rudimentärer iOS-Port (Xcode-Projekt), ohne Release-Anspruch.
 
 ## Technik
 
