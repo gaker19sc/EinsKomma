@@ -18,7 +18,7 @@ Das Besondere: **Untis-Support.** Du meldest dich per QR-Code (oder manuell) mit
 - **Kontextmenü** per Long-Press auf ein Fach (Schnellaktionen, Fach-Icon)
 - **Widgets** (Schnitt + Noten), **PDF-Export**, **eigene Fächer-Icons** mit Auto-Vorschlag nach Fachname
 - **Dark Mode** nach System-Einstellung, Notenfarbe verläuft rot→gelb→grün mit dem Wert
-- **Android + Web synchronisiert** über optionalen App-Login (E-Mail + Passwort, Supabase-Backend); passwords werden masked eingegeben
+- **Android + Web synchronisiert** über optionalen App-Login (E-Mail + Passwort, Supabase-Backend); Passwörter werden maskiert eingegeben
 
 ## Screenshots
 
@@ -35,7 +35,7 @@ Noten, Fächer und Untis-Session liegen standardmäßig lokal auf dem Gerät bzw
 
 ## Lizenz
 
-[CC BY-NC 4.0](LICENSE) — du darfst die App modifyen und weitergeben, auch kommerziell genutzte Derivate sind ausgeschlossen (NonCommercial).
+[CC BY-NC 4.0](LICENSE) — du darfst die App modifizieren und weitergeben, auch kommerziell genutzte Derivate sind ausgeschlossen (NonCommercial).
 
 ## Build
 
@@ -50,4 +50,4 @@ Benötigt JDK 17+ und Android-SDK. Die Web-Version (`web/app/index.html`, Single
 
 - Kotlin, Jetpack Compose, Material 3
 - Untis-Anbindung nach dem Protokoll von BetterUntis (jsonrpc_intern, TOTP für 2FA)
-- Speicherung als JSON in app-interne storage
+- Speicherung als JSON im app-internen Storage
