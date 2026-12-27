@@ -11,7 +11,7 @@ Das Besondere: **Untis-Support.** Du meldest dich per QR-Code (oder manuell) mit
 - **Untis-Login per QR-Code** (ML-Kit-Scanner) oder manuell; automatischer Import von Fächern und Lehrern
 - **Halbjahr 1 / Halbjahr 2 / Ende** strikt getrennt
 - **Schriftlich & mündlich getrennt**, je max. 2 Noten, einstellbare Gewichtung pro Halbjahr per Slider
-- **Overrides** pro Note und Endnote-Setzung auf dem Ende-Screen; Override-Note zeigt die berechnete Note in Klammern
+- **Overrides** pro Note und Endnoten-Setzung auf dem Ende-Screen; Override-Note zeigt die berechnete Note in Klammern
 - **Jahresschnitt** über beide Halbjahre, Leistungskurse mit einstellbarer Fach-Gewichtung
 - **Mehrere Jahrgänge** (5–13): Jahres-Dropdown zum Wechseln, Wischen wechselt das Halbjahr
 - **Sortierung** der Fächer, Einstellung bleibt gespeichert
